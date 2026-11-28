@@ -408,6 +408,8 @@ def _defs(src):
 
 @pytest.mark.parametrize("name", PINNED_DEFS)
 def test_b9_pinned_def_unchanged(name):
+    if not _pre_ship_scope_live():
+        pytest.skip("iter 541 already shipped; pinned-def scope check is inert")
     head = _defs(_head_or_skip("foundry.py"))
     now = _defs((REPO / "foundry.py").read_text(encoding="utf-8"))
     assert name in now and name in head

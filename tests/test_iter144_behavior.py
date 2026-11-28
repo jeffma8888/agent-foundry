@@ -309,10 +309,10 @@ def test_b4_digest_appears_verbatim_inside_build_prompt_for_every_core_stage(tmp
     assert foundry.LEARNINGS_TRUNCATION_MARKER in digest, (
         "fixture does not TRIP a truncation, so a verbatim match would be trivial"
     )
-    it_dir = _it_dir(cfg, 7)
+    it_dir = _it_dir(cfg, 107)
     for stage in foundry.prompt_stage_options():
         role_file, out_name = foundry.prompt_stage_args(stage)
-        built = foundry.build_prompt(cfg, 7, stage, role_file, it_dir / out_name, it_dir, "")
+        built = foundry.build_prompt(cfg, 107, stage, role_file, it_dir / out_name, it_dir, "")
         assert digest in built, (
             "DRIFT: prompt_learnings_digest output is not embedded in build_prompt for "
             "stage %r -- the two digest computations have diverged" % stage

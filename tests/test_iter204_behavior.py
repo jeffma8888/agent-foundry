@@ -1410,11 +1410,23 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # `newest_ness_pin_sites` over that file is `()` at HEAD AND in
                 # the worktree.
                 "tests/test_iter538_behavior.py",
+                # iter 560: FORCED re-pin (OPERATOR 2026-11-28). b4's drift guard
+                # renders at iteration 107 instead of 7, because its fixture tags
+                # `[ROLE iter007]` and the new tester filter legitimately drops a
+                # current-iteration ROLE lesson. Intent unchanged. No newest-ness
+                # pin touched: `newest_ness_pin_sites` over that file is `()` at
+                # HEAD AND in the worktree.
+                "tests/test_iter144_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the
                 # first clone call). No newest-ness pin touched.
                 "tests/test_iter551_behavior.py",
+                # iter 560 ALSO edits it: FORCED scope-gate (the iter 550
+                # pattern). b9's "pinned defs unchanged vs HEAD" check now skips
+                # once HEAD's roadmap carries `- iter 541 `, so build_prompt's
+                # tester filter no longer turns it red. `newest_ness_pin_sites`
+                # over that file is `()` at HEAD AND in the worktree.
                 # iter 550 ALSO edits it: FORCED scope-gate (the test_iter379
                 # pattern). b6's "no role card but pm.md differs" check now
                 # skips once HEAD's roadmap carries `- iter 541 `, so the

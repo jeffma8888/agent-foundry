@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-560
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- OPERATOR 2026-11-28 pin: tester-stage prompts drop lesson lines tagged for the CURRENT iteration unless the tag is PM, a scout tag or TEST
+    - Candidate A2 -- `foundry learnings --stage S --iter N` prints exactly the digest that stage's prompt inlines
+    - Candidate A3 -- `company-status` text prints ONE fleet `live-lag:` line, now that every row carries the identical one
+    - Candidate B1 -- OPERATOR 2026-11-28 pin: tester-stage prompts drop lesson lines tagged for the CURRENT iteration unless the tag is PM, a scout tag or TEST
+    - Candidate B2 -- collapse the "DELIBERATE DUPLICATION": `build_prompt` gets its digest from `prompt_learnings_digest(cfg, stage)` instead of its own inline copy
+    - Candidate B3 -- the informational Company roll-ups share ONE `_company_info_exit_code` and ONE `_company_info_verdict`, like the scan family since 556
+    winner: A1
+    ship: pending (not yet decided)
   iter-559
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `test-quality --files` reports a NONEXISTENT non-`.py` path as missing (exit 1), not as "not applicable" (exit 0)
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B1 -- `company-status` text prints the ONE fleet `live-lag:` line that its rows already carry in `--json`, so the operator's fleet command says whether the brain they all share is behind
     - Candidate C1 -- `foundry can-fail --config P --test tests/test_iterNN_behavior.py [--json]`: the hand-rolled "run the new test against a `git archive HEAD` copy" check becomes one named verb that the tester card cites
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 268a440
   iter-558
     lenses: new-capability, hardening/DX
     - Candidate A1 -- OPERATOR 2026-11-27 pin: `test-quality --files` puts a non-`.py` file on a `not applicable:` line instead of counting it as a parse error, and a run with no Python file exits 0 with a verdict that says so
@@ -2890,4 +2900,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-290 scouted iterations
+291 scouted iterations

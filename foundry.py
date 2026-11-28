@@ -2293,6 +2293,56 @@ def stage_role_tags(stage: str | None) -> tuple[str, ...]:
     return mapped if mapped is not None else (stage.upper(),)
 
 
+# Tester-isolation filter (OPERATOR 2026-11-28 pin). ARCHITECTURE's tester-
+# isolation invariant says the tester judges the code against pm.md alone, yet
+# `build_prompt` inlines the newest lessons, so an `[ENG iterN]`/`[REV iterN]`
+# line written minutes earlier reached iteration N's tester. These stages read
+# the log with the current iteration's non-spec lessons removed.
+TESTER_ISOLATED_STAGES: tuple[str, ...] = ("tester", "tester-rerun", "tester-retry")
+
+# Same tag grammar as `LESSON_ROLE_TAG_RE`, plus the iteration digits as group 2.
+# Anything after the digits (`]`, ` retry]`) is ignored, and the digits are
+# compared as an int, so `iter5600` / `iter56` never match iteration 560.
+LESSON_ITER_RE = re.compile(r"^\s*- \[([A-Za-z0-9_]+) +iter([0-9]+)")
+
+
+def tester_keeps_lesson_tag(tag: str) -> bool:
+    """Return True iff a current-iteration lesson with `tag` may reach a tester.
+
+    A KEEP-list rather than a drop-list on purpose: the log carries 11 tags, and
+    a new or rare seat (`FIX`, 155 lines) must default to DROPPED, because a
+    leaked implementation account breaks isolation while a dropped spec-side
+    lesson only costs one digest slot. Kept: `PM`, `TEST` and every scout spelling
+    (`SCOUT`, `SCOUT_B`, `PM_SCOUT_A`, ...) -- those write before or as the spec.
+    """
+    if not isinstance(tag, str):
+        return False
+    upper = tag.upper()
+    return upper in ("PM", "TEST") or "SCOUT" in upper
+
+
+def drop_current_iteration_lessons(text: str, iteration: int) -> str:
+    """Return `text` without the lesson lines a tester at `iteration` must not see.
+
+    Removes each `- [TAG iterN]` line whose N equals `iteration` and whose tag
+    `tester_keeps_lesson_tag` rejects; every other line is kept byte-identical,
+    line endings included (`splitlines(keepends=True)`), so with nothing to drop
+    the output `==` the input. Filtering the RAW text before the digest keeps the
+    digest's lesson count: the tail refills with the next-older lesson. Pure and
+    total: a non-str `text` returns `""`.
+    """
+    if not isinstance(text, str):
+        return ""
+    kept: list[str] = []
+    for line in text.splitlines(keepends=True):
+        m = LESSON_ITER_RE.match(line)
+        if (m and int(m.group(2)) == iteration
+                and not tester_keeps_lesson_tag(m.group(1))):
+            continue
+        kept.append(line)
+    return "".join(kept)
+
+
 def learnings_digest(
     text: str,
     recent: int = 12,
@@ -27123,6 +27173,12 @@ def build_prompt(cfg: ProductConfig, iteration: int, stage: str,
     # COUNT-PRESERVING and pays nothing when the log holds no older on-role
     # lesson. `stage_role_tags` is called by BARE NAME and the reserve is read as
     # a module global, so `monkeypatch.setattr(foundry, ...)` bites on either.
+    # OPERATOR 2026-11-28 pin (tester isolation): a tester stage must not read
+    # this iteration's ENG/REV/FIX/FINAL lessons -- a private channel around
+    # pm.md. Filtering BEFORE the digest keeps its count; every other stage stays
+    # byte-identical. Both names are bare module globals so monkeypatch bites.
+    if stage in TESTER_ISOLATED_STAGES:
+        text = drop_current_iteration_lessons(text, iteration)
     digest = learnings_digest(
         text,
         recent=PROMPT_LEARNINGS_RECENT,
