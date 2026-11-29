@@ -42,7 +42,10 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 # --------------------------------------------------------------------------
 # the three (parser, prefix, T0, T1) triples -- behavior 7's documented pairs
 # --------------------------------------------------------------------------
-POSTRELEASE = ("parse_postrelease_verdict", "POSTRELEASE:", ("HEALTHY", "BROKEN"))
+# iter-562 UPDATE, not a weakening: `POSTRELEASE: INCOMPLETE` became a first-class
+# third verdict (a suite timeout with no failure line, OPERATOR 2026-11-28b).
+POSTRELEASE = ("parse_postrelease_verdict", "POSTRELEASE:",
+               ("HEALTHY", "BROKEN", "INCOMPLETE"))
 REVIEW = ("parse_review_verdict", "VERDICT:", ("APPROVE", "CHANGES_REQUIRED"))
 # iter-242 UPDATE, not a weakening: `RESULT: BLOCKED` became a first-class third
 # tester disposition, so the truth this triple encodes is now three tokens.
@@ -408,7 +411,8 @@ def test_b7_the_three_channels_use_three_distinct_pairs(monkeypatch):
         monkeypatch.setattr(foundry, CORE, lambda t, p, a: seen.setdefault(p, tuple(a)))
         parser(name)(f"{prefix} {allowed[0]}")
     assert seen == {
-        "POSTRELEASE:": ("HEALTHY", "BROKEN"),
+        # iter-562: the post-release channel carries the third INCOMPLETE verdict.
+        "POSTRELEASE:": ("HEALTHY", "BROKEN", "INCOMPLETE"),
         "VERDICT:": ("APPROVE", "CHANGES_REQUIRED"),
         # iter-242: the tester channel carries the third BLOCKED disposition; the
         # other two channels deliberately did NOT gain it, which is what "distinct" means.

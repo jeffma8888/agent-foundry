@@ -147,7 +147,8 @@ def test_cmdresult_is_the_frozen_two_field_dataclass_the_spec_names() -> None:
     fixture below constructs the production type and not a look-alike."""
     import dataclasses
     assert dataclasses.is_dataclass(foundry.CmdResult)
-    assert [f.name for f in dataclasses.fields(foundry.CmdResult)] == ["ok", "out"]
+    assert [f.name for f in dataclasses.fields(foundry.CmdResult)] == [
+        "ok", "out", "timed_out"]  # iter 562: defaulted field (OPERATOR 2026-11-28b)
     res = foundry.CmdResult(False, "x")
     with pytest.raises(dataclasses.FrozenInstanceError):
         res.ok = True  # type: ignore[misc]

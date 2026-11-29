@@ -391,6 +391,7 @@ in the archive.
 - iter 559 -- live-lag reads ship commits from the brain's checkout (`FOUNDRY`), not the product repo.
 - iter 560 -- OPERATOR pin 11-28: tester prompts drop current-iteration ENG/REV/FIX/FINAL lessons.
 - iter 561 -- OPERATOR pin 11-28c: `TESTER_ISOLATED_STAGES` derives from the retry table (`tester-retry2`).
+- iter 562 -- OPERATOR pin 11-28b: a post-release suite timeout with no failure line is INCOMPLETE, not BROKEN.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

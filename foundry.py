@@ -10639,9 +10639,29 @@ class CmdResult:
     `.out` carries combined stdout+stderr (or the reason a launch/timeout
     failed) so callers never touch the raw process object. Frozen so a result
     can't be mutated after the fact.
+
+    `.timed_out` (OPERATOR 2026-11-28b) marks a run that hit its wall clock, so
+    a caller can tell "could not decide" from "failed": `.out` then holds the
+    PARTIAL output the timeout carried. Defaulted, so `CmdResult(ok, out)` and
+    every look-alike scripted result keep working.
     """
     ok: bool
     out: str
+    timed_out: bool = False
+
+
+def _timeout_text(data) -> str:
+    """Decode one partial stream carried by `subprocess.TimeoutExpired`.
+
+    WHY a helper: CPython hands back `bytes` even under `text=True` on some
+    platforms, `str` on others, and `None` when nothing was captured; the
+    timeout arm must never raise while salvaging the evidence.
+    """
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return str(data)
 
 
 def run_cmd(args, cwd=None, timeout: int = CMD_TIMEOUT) -> "CmdResult":
@@ -10657,7 +10677,15 @@ def run_cmd(args, cwd=None, timeout: int = CMD_TIMEOUT) -> "CmdResult":
         p = subprocess.run(list(args), cwd=cwd, capture_output=True,
                            text=True, timeout=timeout)
         return CmdResult(p.returncode == 0, (p.stdout or "") + (p.stderr or ""))
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        # Keep the partial output: a timed-out suite with no failure line is
+        # INCOMPLETE, not BROKEN, and only this text can tell them apart.
+        return CmdResult(
+            False,
+            _timeout_text(exc.stdout) + _timeout_text(exc.stderr)
+            + f"run_cmd could not execute {list(args)!r}: {exc!r}",
+            timed_out=True)
+    except OSError as exc:
         return CmdResult(
             False, f"run_cmd could not execute {list(args)!r}: {exc!r}")
 
@@ -10867,15 +10895,22 @@ class PostReleaseResult:
     # (iter 510). EVIDENCE ONLY: inert to `healthy`/`skipped_infra`/`sentinel`;
     # `()` whenever the test command passed or never ran.
     failures: tuple[str, ...] = ()
+    # OPERATOR 2026-11-28b: the fresh-clone suite timed out with no failure
+    # line -- "could not decide", so it reports INCOMPLETE and raises no hotfix
+    # on its own (`postrelease_step` escalates a second one in a row).
+    incomplete: bool = False
 
     @property
     def sentinel(self) -> str:
+        if self.incomplete:
+            return "POSTRELEASE: INCOMPLETE"
         return "POSTRELEASE: HEALTHY" if self.healthy else "POSTRELEASE: BROKEN"
 
 
 def postrelease_verdict(*, remote_ok: bool, clone_ok: bool, setup_ok: bool,
                         test_ok: bool, sha_ok: bool, smoke_ran: bool,
-                        smoke_ok: bool) -> "PostReleaseResult":
+                        smoke_ok: bool,
+                        test_incomplete: bool = False) -> "PostReleaseResult":
     """Pure decision logic mapping step outcomes to a verdict.
 
     WHY infra tolerance takes precedence (Behavior 5): remote discovery,
@@ -10884,6 +10919,10 @@ def postrelease_verdict(*, remote_ok: bool, clone_ok: bool, setup_ok: bool,
     HEALTHY + skipped_infra. Only once the boundary is clean do the real
     signals (test, sha, smoke) decide BROKEN (Behavior 6). A skipped smoke
     (no smoke_cmd) never causes BROKEN (Behavior 7).
+
+    `test_incomplete` (OPERATOR 2026-11-28b) softens ONLY a failed test that
+    timed out with no failure line: the sha and smoke signals are real, so
+    they still outrank it, and it never turns into HEALTHY.
     """
     if not (remote_ok and clone_ok and setup_ok):
         return PostReleaseResult(
@@ -10891,7 +10930,7 @@ def postrelease_verdict(*, remote_ok: bool, clone_ok: bool, setup_ok: bool,
             "network-boundary step failed "
             f"(remote_ok={remote_ok}, clone_ok={clone_ok}, "
             f"setup_ok={setup_ok}); treated as infra, not a hotfix")
-    if not test_ok:
+    if not test_ok and not test_incomplete:
         return PostReleaseResult(
             False, False, "fresh-clone test suite failed")
     if not sha_ok:
@@ -10900,6 +10939,11 @@ def postrelease_verdict(*, remote_ok: bool, clone_ok: bool, setup_ok: bool,
     if smoke_ran and not smoke_ok:
         return PostReleaseResult(
             False, False, "fresh-clone smoke command failed")
+    if not test_ok:  # timed out with no failure line: could not decide
+        return PostReleaseResult(
+            False, False,
+            "fresh-clone test suite timed out with no failure line; "
+            "verdict INCOMPLETE, not a hotfix", incomplete=True)
     return PostReleaseResult(
         True, False,
         "fresh clone builds, tests, and matches the pushed sha"
@@ -10925,6 +10969,7 @@ def verify_fresh_clone(cfg: "ProductConfig", expected_sha: str,
     smoke_ok = True  # only consulted when smoke_ran is True
     test_seconds: float | None = None  # set ONLY when the test command runs
     failures: tuple[str, ...] = ()  # set ONLY when the test command FAILED
+    test_incomplete = False  # a timeout whose partial output has no failure
     result: "PostReleaseResult"
     try:
         # 1. discover the clone source (origin remote URL) in cfg.repo
@@ -10952,6 +10997,9 @@ def verify_fresh_clone(cfg: "ProductConfig", expected_sha: str,
             test_ok = test_res.ok
             if not test_ok:  # keep the evidence a BROKEN verdict needs
                 failures = test_failure_lines(test_res.out)
+                # getattr: scripted look-alike results may lack the field.
+                test_incomplete = (getattr(test_res, "timed_out", False)
+                                   is True and not failures)
             head_res = run_cmd(["git", "-C", str(clone_dir),
                                 "rev-parse", "HEAD"])
             sha_ok = head_res.ok and sha_matches(
@@ -10964,7 +11012,7 @@ def verify_fresh_clone(cfg: "ProductConfig", expected_sha: str,
         result = postrelease_verdict(
             remote_ok=remote_ok, clone_ok=clone_ok, setup_ok=setup_ok,
             test_ok=test_ok, sha_ok=sha_ok, smoke_ran=smoke_ran,
-            smoke_ok=smoke_ok)
+            smoke_ok=smoke_ok, test_incomplete=test_incomplete)
         # Thread the measured wall-time onto the PURE verdict WITHOUT touching
         # its decision logic (test_seconds is inert; Behaviors 6/12). It stays
         # None on the infra-skip path where the test command never ran.
@@ -11151,6 +11199,29 @@ def log_unknown_head_decline(cfg: ProductConfig, iteration: int,
                  "ACTION: PUSHED is uncorroborated -> not shipping")
 
 
+def previous_postrelease_verdict(cfg: ProductConfig,
+                                 iteration: int) -> str | None:
+    """Verdict of the newest post-release BEFORE `iteration` (never raising).
+
+    Only shipped iterations write a `postrelease.md`, so the highest earlier
+    `iter-N` dir holding one is the previous ship; non-shipping iterations are
+    skipped for free. Per product (`cfg.state`), which is the scope of the
+    "two INCOMPLETE in a row" escalation. `None` = no earlier verdict, an
+    unreadable state dir, or an unparseable artifact.
+    """
+    try:
+        names = [p.name for p in cfg.state.iterdir()] if cfg.state.exists() else []
+        for n in reversed(iteration_numbers(names)):
+            if n >= iteration:
+                continue
+            path = cfg.state / f"iter-{n:02d}" / "postrelease.md"
+            if path.exists():
+                return _read_sentinel(path, parse_postrelease_verdict)
+    except OSError:
+        return None
+    return None
+
+
 def postrelease_step(cfg: ProductConfig, iteration: int,
                      expected_sha: str) -> "PostReleaseResult":
     """Re-verify a just-pushed commit from a throwaway fresh clone.
@@ -11162,6 +11233,8 @@ def postrelease_step(cfg: ProductConfig, iteration: int,
 
       * genuine HEALTHY (healthy and not skipped_infra) -> clear the flag
       * BROKEN (not healthy)                            -> raise the flag
+      * INCOMPLETE (suite timeout, no failure line)     -> leave the flag,
+        unless the previous post-release was INCOMPLETE too -> raise it
       * infra-skipped HEALTHY / disabled / verify error -> leave the flag as-is
 
     NEVER propagates a `verify_fresh_clone` exception: the commit is already
@@ -11199,7 +11272,16 @@ def postrelease_step(cfg: ProductConfig, iteration: int,
             True, True,
             f"post-release verification errored, treated as infra: {exc!r}")
 
-    if not result.healthy:
+    if result.incomplete:
+        # One INCOMPLETE is "could not decide" (machine load, not a breakage):
+        # leave any flag as-is. Two in a row may be a genuinely hanging suite,
+        # so escalate instead of letting it hide.
+        if previous_postrelease_verdict(cfg, iteration) == "INCOMPLETE":
+            write_hotfix_flag(
+                cfg, expected_sha,
+                result.detail + " (second INCOMPLETE post-release in a row)",
+                result.failures)
+    elif not result.healthy:
         write_hotfix_flag(cfg, expected_sha, result.detail, result.failures)
     elif not result.skipped_infra:
         clear_hotfix_flag(cfg)
@@ -13051,7 +13133,9 @@ def parse_postrelease_verdict(text: str) -> str | None:
     """Extract the `POSTRELEASE:` verdict from a `postrelease.md` body (pure).
 
     The verdict is the token on the LAST non-empty line when that line reads
-    `POSTRELEASE: HEALTHY` or `POSTRELEASE: BROKEN` -- mirroring the sentinel
+    `POSTRELEASE: HEALTHY`, `POSTRELEASE: BROKEN` or `POSTRELEASE: INCOMPLETE`
+    (a suite timeout with no failure line, OPERATOR 2026-11-28b) -- mirroring
+    the sentinel
     contract `_write_postrelease_artifact` writes (the verdict is always the
     artifact's final non-empty line). Trailing blank lines are ignored (the last
     NON-empty line wins) and leading/trailing whitespace on the sentinel line
@@ -13064,7 +13148,8 @@ def parse_postrelease_verdict(text: str) -> str | None:
     artifact). Requiring the sentinel to be LAST matches how the artifact is
     emitted, so stray earlier mentions of the word can never be misread.
     """
-    return _sentinel_token(text, "POSTRELEASE:", ("HEALTHY", "BROKEN"))
+    return _sentinel_token(text, "POSTRELEASE:",
+                           ("HEALTHY", "BROKEN", "INCOMPLETE"))
 
 
 @dataclasses.dataclass(frozen=True)

@@ -598,10 +598,12 @@ def test_b12_postrelease_siblings_keep_their_signatures() -> None:
         ["cfg", "iteration", "expected_sha"]
     assert list(inspect.signature(foundry.postrelease_verdict).parameters) == \
         ["remote_ok", "clone_ok", "setup_ok", "test_ok", "sha_ok",
-         "smoke_ran", "smoke_ok"]
+         "smoke_ran", "smoke_ok",
+         "test_incomplete"]  # iter 562: defaulted keyword (OPERATOR 2026-11-28b)
     assert [f.name for f in dataclasses.fields(foundry.PostReleaseResult)] == \
         ["healthy", "skipped_infra", "detail", "test_seconds",
-         "failures"]  # iter 510: evidence-only field, verdict-inert
+         "failures",  # iter 510: evidence-only field, verdict-inert
+         "incomplete"]  # iter 562: suite-timeout INCOMPLETE (OPERATOR 2026-11-28b)
 
 
 def test_b12_runtime_clone_dir_is_git_ignored() -> None:

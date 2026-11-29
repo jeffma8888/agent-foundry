@@ -142,7 +142,9 @@ core stages above byte-for-byte, so the default path is unchanged.
   **Post-release re-verification:** after a
   ship, `postrelease_step` re-verifies the *pushed* commit from a throwaway
   fresh clone (clone → setup → test → sha-match → optional smoke) and emits
-  `POSTRELEASE: HEALTHY|BROKEN`. This closes the gap the gate cannot: it proves
+  `POSTRELEASE: HEALTHY|BROKEN|INCOMPLETE` (a suite timeout with no failure
+  line is INCOMPLETE (no hotfix flag) unless the previous post-release was also
+  INCOMPLETE). This closes the gap the gate cannot: it proves
   the release is deployable from a clean checkout, not just that the working tree
   was green (catches a file never `git add`-ed, lockfile drift, dev-tree-only
   imports). A BROKEN result NEVER reverts or force-pushes the public commit — it

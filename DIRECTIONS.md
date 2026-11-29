@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-562
+    lenses: performance-and-throughput, narrative-and-docs
+    - Candidate A1 -- OPERATOR 2026-11-28b pin: a post-release suite TimeoutExpired keeps its partial output; with no failure line it is INCOMPLETE (no hotfix flag), with a failure line it stays BROKEN, and a 2nd INCOMPLETE in a row for one product raises the flag
+    - Candidate A2 -- the final gate stops re-running a suite the tester already ran on the same tree: refresh DIRECTIONS.md right after the PM stage, so the tester's commit-check `tree key:` still matches at the gate, and final.md item 3 accepts a same-key COMMIT-CHECK GREEN
+    - Candidate A3 -- post-release skips its suite re-run when a MACHINE-written preship record says VERIFIED at the identical pushed sha (clone + sha check still run)
+    - Candidate B1 -- OPERATOR 2026-11-28b pin: a post-release suite TimeoutExpired keeps its partial output; no failure line -> INCOMPLETE (no hotfix flag), failure line -> BROKEN, 2nd INCOMPLETE in a row raises the flag
+    - Candidate B2 -- the docs say when DIRECTIONS.md is regenerated, and say it correctly: ARCHITECTURE §2 gains the "refresh before the gate" step, `directions_winner_label`'s false "runs BEFORE the PM" claim is corrected, and roles/final.md says a tester `tree key:` is voided by it
+    - Candidate B3 -- one truthful per-stage-cap clause in all 7 role cards: six say "~600s", final.md says "STAGE_TIMEOUT (1800 s)", and the code names both caps
+    winner: A1
+    ship: pending (not yet decided)
   iter-561
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- OPERATOR 2026-11-28c pin: derive `TESTER_ISOLATED_STAGES` from `tester`, `tester-rerun` and every label in `UNFINISHED_TEST_RETRY_STAGES`, so `tester-retry2` stops leaking `[REV iterN]`
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- when a FRESH OPERATOR pin is open, the scout phase runs ONE scout (scout A, whose slate carries the pin) instead of two
     - Candidate B3 -- post-release leaves the critical path: `run_iteration` starts `postrelease_step` in a background thread and the dispatcher joins it before the NEXT team's engineer stage, not before its scouts
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED d691ac7
   iter-560
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- OPERATOR 2026-11-28 pin: tester-stage prompts drop lesson lines tagged for the CURRENT iteration unless the tag is PM, a scout tag or TEST
@@ -2910,4 +2920,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-292 scouted iterations
+293 scouted iterations
