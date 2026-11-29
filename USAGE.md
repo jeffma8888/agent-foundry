@@ -152,5 +152,5 @@ silently ignored; prefix a key with `_` to keep it as a comment. Path values acc
 | `gap_register` | `""` | Directory holding an external `gaps/*.json` register; empty turns the feed off. |
 | `gap_layers` | `[]` | Stack layers kept from the gap register; empty keeps every layer. |
 | `practice_register` | `""` | Directory holding an external practice `DIGEST.md`; empty turns the feed off. |
-| `notify_cmd` | `""` | Shell command fired when a hold needs a human; empty sends nothing. |
+| `notify_cmd` | `""` | Shell command fired when a hold needs a human or post-release raises HOTFIX_NEEDED.md; empty sends nothing. |
 | `auth_resume_max` | `0` | Re-runs of the same stage after an auth hold; `0` keeps one hold then fail. |

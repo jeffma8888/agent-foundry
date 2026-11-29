@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-563
+    lenses: narrative-and-docs, new-capability
+    - Candidate A1 -- the third post-release token is explained wherever a reader meets it: `history` labels a PUSHED+INCOMPLETE ship `shipped/incomplete`, and the status/history docstrings and roles/pm.md duty 0 stop describing a HEALTHY|BROKEN-only world
+    - Candidate A2 -- PLATFORM_ROADMAP.md's STATUS line is 104 iterations stale: rewrite it to the truth and add a never-blocking drift check keyed on git ship-truth
+    - Candidate A3 -- ARCHITECTURE's tester-isolation invariant says how isolation is enforced since 560/561, not only what the tester may read
+    - Candidate B1 -- post-release fires the operator's `notify_cmd` when it RAISES `HOTFIX_NEEDED.md` (`FOUNDRY_HOLD_KIND=hotfix`, detail = pushed sha + evidence), including 562's new "second INCOMPLETE in a row" route
+    - Candidate B2 -- `foundry pin --config P --text "..." [--json]`: the operator writes an OPERATOR pin into the product's LEARNINGS head, at the right spot, in the right shape, with an auto-suffixed date id
+    - Candidate B3 -- `foundry pins --config P [--json]`: list the OPERATOR bullets above the archive heading, each with its ship evidence from DIRECTIONS.md, so "is a pin open?" stops being re-derived from prose by every scout and PM
+    winner: B1
+    ship: pending (not yet decided)
   iter-562
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- OPERATOR 2026-11-28b pin: a post-release suite TimeoutExpired keeps its partial output; with no failure line it is INCOMPLETE (no hotfix flag), with a failure line it stays BROKEN, and a 2nd INCOMPLETE in a row for one product raises the flag
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the docs say when DIRECTIONS.md is regenerated, and say it correctly: ARCHITECTURE §2 gains the "refresh before the gate" step, `directions_winner_label`'s false "runs BEFORE the PM" claim is corrected, and roles/final.md says a tester `tree key:` is voided by it
     - Candidate B3 -- one truthful per-stage-cap clause in all 7 role cards: six say "~600s", final.md says "STAGE_TIMEOUT (1800 s)", and the code names both caps
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 1ce09cd
   iter-561
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- OPERATOR 2026-11-28c pin: derive `TESTER_ISOLATED_STAGES` from `tester`, `tester-rerun` and every label in `UNFINISHED_TEST_RETRY_STAGES`, so `tester-retry2` stops leaking `[REV iterN]`
@@ -2920,4 +2930,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-293 scouted iterations
+294 scouted iterations

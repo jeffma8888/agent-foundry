@@ -392,6 +392,7 @@ in the archive.
 - iter 560 -- OPERATOR pin 11-28: tester prompts drop current-iteration ENG/REV/FIX/FINAL lessons.
 - iter 561 -- OPERATOR pin 11-28c: `TESTER_ISOLATED_STAGES` derives from the retry table (`tester-retry2`).
 - iter 562 -- OPERATOR pin 11-28b: a post-release suite timeout with no failure line is INCOMPLETE, not BROKEN.
+- iter 563 -- post-release fires `notify_cmd` (kind `hotfix`) when it newly raises HOTFIX_NEEDED.md.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

@@ -11222,6 +11222,12 @@ def previous_postrelease_verdict(cfg: ProductConfig,
     return None
 
 
+# Cap on the `FOUNDRY_HOLD_DETAIL` text a hotfix raise hands to `notify_cmd`:
+# a fresh-clone failure detail can run to kilobytes, and an env var feeding a
+# chat/pager command should stay a one-glance summary.
+HOTFIX_NOTIFY_DETAIL_CHARS = 500
+
+
 def postrelease_step(cfg: ProductConfig, iteration: int,
                      expected_sha: str) -> "PostReleaseResult":
     """Re-verify a just-pushed commit from a throwaway fresh clone.
@@ -11236,6 +11242,12 @@ def postrelease_step(cfg: ProductConfig, iteration: int,
       * INCOMPLETE (suite timeout, no failure line)     -> leave the flag,
         unless the previous post-release was INCOMPLETE too -> raise it
       * infra-skipped HEALTHY / disabled / verify error -> leave the flag as-is
+
+    a flag RAISE (absent -> present) also fires
+    `_notify_human_hold(cfg, "hotfix", ...)`, because a broken public `main`
+    is the event that most needs a human and the flag file alone tells nobody.
+    Only the transition notifies, so an unfixed break pages once, not every
+    iteration; the call is swallowed so a notifier can never change the verdict.
 
     NEVER propagates a `verify_fresh_clone` exception: the commit is already
     pushed, so a verification error is treated as infra (HEALTHY + skipped) and
@@ -11272,6 +11284,7 @@ def postrelease_step(cfg: ProductConfig, iteration: int,
             True, True,
             f"post-release verification errored, treated as infra: {exc!r}")
 
+    flag_was_present = hotfix_flag_path(cfg).exists()
     if result.incomplete:
         # One INCOMPLETE is "could not decide" (machine load, not a breakage):
         # leave any flag as-is. Two in a row may be a genuinely hanging suite,
@@ -11287,6 +11300,15 @@ def postrelease_step(cfg: ProductConfig, iteration: int,
         clear_hotfix_flag(cfg)
     # infra-skipped HEALTHY: leave any pre-existing flag intact -- an unverified
     # skip must neither clear a real hotfix nor raise a false one.
+    if not flag_was_present and hotfix_flag_path(cfg).exists():
+        verdict = "INCOMPLETE" if result.incomplete else "BROKEN"
+        try:
+            _notify_human_hold(
+                cfg, "hotfix",
+                (f"post-release {verdict} raised HOTFIX_NEEDED.md for "
+                 f"{expected_sha}: {result.detail}")[:HOTFIX_NOTIFY_DETAIL_CHARS])
+        except Exception:  # a notification must never change the release verdict
+            pass
 
     # Record the per-ship deployable-suite wall-time (item 7, bite 1) ONLY when
     # the fresh-clone test command actually ran (test_seconds is set). An
