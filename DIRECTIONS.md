@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-564
+    lenses: new-capability, hardening/DX
+    - Candidate A1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) when a product's Kth consecutive iteration dies without reaching the gate, the silent 3-day fleet outage no channel reaches today
+    - Candidate A2 -- `foundry notify-test --config P [--kind K] [--json]`: fire the product's `notify_cmd` once with a synthetic hold and report its exit code, stdout and stderr, so the operator can prove the pager works BEFORE a real hold needs it
+    - Candidate A3 -- every `notify_cmd` fire also exports `FOUNDRY_HOLD_PRODUCT` (cfg.name) and `FOUNDRY_HOLD_ITER`, so ONE pager script shared across the fleet can say WHICH product is held or broken
+    - Candidate B1 -- an auth outage pages `notify_cmd` once when a stage first holds and once when its resume budget runs out, not on every 30-minute re-hold (544 -> 57 pages on the measured history)
+    - Candidate B2 -- `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty: "an auth outage can hold each stage up to N x 30 min and page no one"
+    - Candidate B3 -- `_notify_human_hold` keeps its own fail-open promise: the `notify_cmd` read moves inside the guard, and a non-zero exit logs the command's last stderr line
+    winner: A2
+    ship: pending (not yet decided)
   iter-563
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- the third post-release token is explained wherever a reader meets it: `history` labels a PUSHED+INCOMPLETE ship `shipped/incomplete`, and the status/history docstrings and roles/pm.md duty 0 stop describing a HEALTHY|BROKEN-only world
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `foundry pin --config P --text "..." [--json]`: the operator writes an OPERATOR pin into the product's LEARNINGS head, at the right spot, in the right shape, with an auto-suffixed date id
     - Candidate B3 -- `foundry pins --config P [--json]`: list the OPERATOR bullets above the archive heading, each with its ship evidence from DIRECTIONS.md, so "is a pin open?" stops being re-derived from prose by every scout and PM
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 6f8b201
   iter-562
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- OPERATOR 2026-11-28b pin: a post-release suite TimeoutExpired keeps its partial output; with no failure line it is INCOMPLETE (no hotfix flag), with a failure line it stays BROKEN, and a 2nd INCOMPLETE in a row for one product raises the flag
@@ -2930,4 +2940,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-294 scouted iterations
+295 scouted iterations

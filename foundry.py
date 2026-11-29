@@ -915,6 +915,108 @@ def _notify_human_hold(cfg: ProductConfig, kind: str, detail: str) -> None:
         log(cfg, f"notify_cmd failed ({exc!r}); continuing")
 
 
+# `notify-test` (iter 564) timeout: the same 30s cap `_notify_human_hold` uses, so
+# a pager that passes the dry-fire also fits the real seam. A module global read
+# at CALL time so a test can monkeypatch it down.
+NOTIFY_TEST_TIMEOUT_SECONDS = 30
+
+
+@dataclasses.dataclass(frozen=True)
+class NotifyTestResult:
+    """What one `notify-test` dry-fire of `notify_cmd` observed.
+
+    WHY a value type: the human report, the `--json` document and the exit code
+    are all rendered from this one record, so the three can never disagree.
+    """
+    product: str
+    configured: bool
+    kind: str
+    returncode: int | None = None
+    timed_out: bool = False
+    error: str | None = None
+    stdout: str = ""
+    stderr: str = ""
+
+
+def notify_test_exit_code(result: NotifyTestResult) -> int:
+    """Pure verdict: 2 nothing configured, 0 the command exited 0, else 1.
+
+    A timeout or a spawn error leaves ``returncode`` None, so both read FAILED.
+    """
+    if not result.configured:
+        return 2
+    return 0 if result.returncode == 0 else 1
+
+
+NOTIFY_TEST_VERDICTS = {0: "OK", 1: "FAILED", 2: "NOT CONFIGURED"}
+
+
+def _notify_test_fire(cfg: ProductConfig, kind: str) -> NotifyTestResult:
+    """Run `notify_cmd` once with the env `_notify_human_hold` would give it.
+
+    WHY a copy of the seam's env shape rather than a call to the seam: the seam
+    is fail-open and swallows the exit code, stdout and stderr into `log()`,
+    which is exactly what the operator needs to SEE here -- and this verb must
+    write nothing. Never raises: every failure becomes a field of the result.
+    """
+    name = getattr(cfg, "name", "")
+    cmd = getattr(cfg, "notify_cmd", "") or ""
+    if not cmd:
+        return NotifyTestResult(product=name, configured=False, kind=kind)
+    env = {**os.environ, "FOUNDRY_HOLD_KIND": kind,
+           "FOUNDRY_HOLD_DETAIL": f"notify-test from foundry for {name}"}
+    base = NotifyTestResult(product=name, configured=True, kind=kind)
+    try:
+        proc = subprocess.run(cmd, shell=True, env=env,
+                              timeout=NOTIFY_TEST_TIMEOUT_SECONDS,
+                              capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        return dataclasses.replace(base, timed_out=True)
+    except Exception as exc:
+        return dataclasses.replace(base, error=type(exc).__name__)
+    return dataclasses.replace(base, returncode=proc.returncode,
+                   stdout=proc.stdout or "", stderr=proc.stderr or "")
+
+
+def _notify_test_report(result: NotifyTestResult, verdict: str) -> list[str]:
+    """Human report lines; the LAST line is always ``verdict: <V>``."""
+    lines = [f"notify-test ({result.product}) kind={result.kind}"]
+    if not result.configured:
+        lines.append("hint: set the notify_cmd field, e.g. "
+                     "foundry overlay --config ... --set notify_cmd=...")
+    elif result.timed_out:
+        lines.append(f"timed out after {NOTIFY_TEST_TIMEOUT_SECONDS}s")
+    elif result.error:
+        lines.append(f"error: spawn failed ({result.error})")
+    else:
+        lines.append(f"exit code: {result.returncode}")
+        for label, text in (("stdout", result.stdout), ("stderr", result.stderr)):
+            if text.strip():
+                lines.append(f"{label}: {text.strip()}")
+    lines.append(f"verdict: {verdict}")
+    return lines
+
+
+def notify_test_cli(cfg: ProductConfig, kind: str = "test",
+                    as_json: bool = False) -> int:
+    """`foundry notify-test`: dry-fire `notify_cmd` once and report what it did.
+
+    WHY: the real seam is fail-open, so a mistyped pager surfaces only as one
+    log line in the middle of a real outage. This proves it beforehand. Dormant:
+    only `main()` calls it; it writes no file, no log line and no event.
+    Exit 0 OK / 1 failed, timed out or spawn error / 2 no `notify_cmd`.
+    """
+    result = _notify_test_fire(cfg, kind)
+    code = notify_test_exit_code(result)
+    verdict = NOTIFY_TEST_VERDICTS[code]
+    if as_json:
+        print(json.dumps({**dataclasses.asdict(result), "verdict": verdict,
+                          "exit_code": code}, indent=2))
+    else:
+        print("\n".join(_notify_test_report(result, verdict)))
+    return code
+
+
 def power_state() -> str:
     try:
         p = subprocess.run(["pmset", "-g", "batt"], capture_output=True,
@@ -31925,6 +32027,17 @@ def main(argv: list[str] | None = None) -> int:
     rsm.add_argument("--write", action="store_true",
                      help="write state/iter-N/RESUMABLE.md into every OPEN candidate "
                           "that lacks one (never overwrites, never a superseded dir)")
+    # `notify-test` (iter 564) dry-fires the product's `notify_cmd` once with a
+    # synthetic hold and reports its exit code, stdout and stderr. Dispatched
+    # BEFORE `load_config` through the mkdir-free `read_config`, so it never
+    # creates the state dir. Writes nothing. Exit 0 OK / 1 FAILED / 2 NOT CONFIGURED.
+    ntf = sub.add_parser("notify-test")
+    ntf.add_argument("--config", required=True,
+                     help="path to product JSON config")
+    ntf.add_argument("--kind", default="test",
+                     help="FOUNDRY_HOLD_KIND value the command sees (default: test)")
+    ntf.add_argument("--json", action="store_true",
+                     help="emit ONE JSON document; same 0/1/2 exit code")
     # `stage-times` prints a read-only, offline per-(team,stage) attempt-DURATION
     # digest parsed from the shared `dispatcher.out` -- count / median / max /
     # timeouts(no-output attempts) -- and WARNs on any (team,stage) whose MEDIAN
@@ -32690,6 +32803,14 @@ def main(argv: list[str] | None = None) -> int:
                 return _config_read_failure(args.cmd, args.config, exc)
         return resume_cli(resume_cfg,
                           global_scope=args.global_scope, as_json=args.json)
+    if args.cmd == "notify-test":
+        # Dispatched BEFORE load_config, whose `state` mkdir would write the
+        # very tree this read-only dry-fire promises to leave untouched.
+        try:
+            notify_cfg = read_config(args.config)
+        except (OSError, ValueError, TypeError) as exc:
+            return _config_read_failure(args.cmd, args.config, exc)
+        return notify_test_cli(notify_cfg, kind=args.kind, as_json=args.json)
     if args.cmd == "resumable":
         # Dispatched BEFORE load_config, whose `state` mkdir would manufacture the
         # very directory whose absence this verb must report as exit 2.

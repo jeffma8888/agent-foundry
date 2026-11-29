@@ -393,6 +393,7 @@ in the archive.
 - iter 561 -- OPERATOR pin 11-28c: `TESTER_ISOLATED_STAGES` derives from the retry table (`tester-retry2`).
 - iter 562 -- OPERATOR pin 11-28b: a post-release suite timeout with no failure line is INCOMPLETE, not BROKEN.
 - iter 563 -- post-release fires `notify_cmd` (kind `hotfix`) when it newly raises HOTFIX_NEEDED.md.
+- iter 564 -- DX: `notify-test` verb dry-fires `notify_cmd` once and reports exit/stdout/stderr (exit 0/1/2).
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.
