@@ -83,7 +83,8 @@ def _drop(text, it=N):
 # pinned names
 # --------------------------------------------------------------------------
 def test_pinned_globals_match_design():
-    assert foundry.TESTER_ISOLATED_STAGES == ("tester", "tester-rerun", "tester-retry")
+    assert foundry.TESTER_ISOLATED_STAGES == ("tester", "tester-rerun", "tester-retry",
+                                              "tester-retry2")
     assert foundry.LESSON_ITER_RE.pattern == r"^\s*- \[([A-Za-z0-9_]+) +iter([0-9]+)"
     assert callable(foundry.tester_keeps_lesson_tag)
     assert callable(foundry.drop_current_iteration_lessons)

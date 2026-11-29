@@ -1417,6 +1417,12 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # pin touched: `newest_ness_pin_sites` over that file is `()` at
                 # HEAD AND in the worktree.
                 "tests/test_iter144_behavior.py",
+                # iter 561: FORCED re-pin (OPERATOR 2026-11-28c). The pinned-globals
+                # test's `TESTER_ISOLATED_STAGES` literal gains `tester-retry2`, now that
+                # the tuple is derived from `UNFINISHED_TEST_RETRY_STAGES`. No
+                # newest-ness pin touched: `newest_ness_pin_sites` over that file
+                # is `()` at HEAD AND in the worktree.
+                "tests/test_iter560_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the

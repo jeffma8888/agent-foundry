@@ -2298,7 +2298,7 @@ def stage_role_tags(stage: str | None) -> tuple[str, ...]:
 # `build_prompt` inlines the newest lessons, so an `[ENG iterN]`/`[REV iterN]`
 # line written minutes earlier reached iteration N's tester. These stages read
 # the log with the current iteration's non-spec lessons removed.
-TESTER_ISOLATED_STAGES: tuple[str, ...] = ("tester", "tester-rerun", "tester-retry")
+# `TESTER_ISOLATED_STAGES` itself is defined after `UNFINISHED_TEST_RETRY_STAGES`.
 
 # Same tag grammar as `LESSON_ROLE_TAG_RE`, plus the iteration digits as group 2.
 # Anything after the digits (`]`, ` retry]`) is ignored, and the digits are
@@ -16502,6 +16502,14 @@ UNFINISHED_TEST_RETRY_STAGES: tuple[tuple[str, str], ...] = (
     ("tester-retry", "tester2.md"),
     ("tester-retry2", "tester3.md"),
 )
+
+# Every stage that runs the tester role (OPERATOR 2026-11-28c). Derived from the
+# retry table rather than hand-listed: iter 560's literal named three labels and
+# missed `tester-retry2`, so the third checkpoint round still read this iteration's
+# ENG/REV lessons. A future retry row is now isolated by construction. Read by bare
+# name inside `build_prompt`, so defining it here (after its input) is safe.
+TESTER_ISOLATED_STAGES: tuple[str, ...] = ("tester", "tester-rerun") + tuple(
+    label for label, _ in UNFINISHED_TEST_RETRY_STAGES)
 
 # One string, shared by both mirrored call sites, so the two can never drift into
 # telling the retry round different stories. It is TRUTHFUL where the `fix-tests`
