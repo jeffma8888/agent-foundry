@@ -321,7 +321,7 @@ def test_b9_lint_json_two_findings_in_order(tmp_path):
 
 
 @pytest.mark.parametrize("tracked_push,content", [
-    (False, {"auth_resume_max": 24}),
+    (False, {"auth_resume_max": 24, "notify_cmd": "true"}),
     (True, {"push_enabled": False}),
     (True, {"push_enabled": True}),
 ])

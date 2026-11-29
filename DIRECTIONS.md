@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-565
+    lenses: hardening/DX, integration-and-adoption
+    - Candidate A1 -- `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty: "an auth outage can hold each stage up to N x 30 min and page no one"
+    - Candidate A2 -- `_notify_human_hold` stops mislabelling and stops discarding its evidence: decode with `errors="replace"`, and a non-zero exit logs the command's last stderr line (capped)
+    - Candidate A3 -- an auth outage pages `notify_cmd` once when a stage first holds and once when its resume budget runs out, not on every 30-minute re-hold (545 -> 58 pages on measured history)
+    - Candidate B1 -- every `notify_cmd` fire (the real seam and `notify-test`) also exports `FOUNDRY_HOLD_PRODUCT=<cfg.name>` and `FOUNDRY_HOLD_ITER`, so one pager script shared by the 7-product fleet can say WHICH product is held or broken
+    - Candidate B2 -- `classify_event` gives an auth-hold line its own `hold` kind (rule placed BEFORE `backoff`), so `foundry events --kind hold [--json]` becomes the human-needed feed that an existing cron or tailer can page from, with no `notify_cmd` at all
+    - Candidate B3 -- `doctor` gets a `pager:` drift line (`UNSET -- auth_resume_max=24 can hold a stage up to 12 h and notify_cmd is empty: foundry overlay --config ... --set notify_cmd=...; then foundry notify-test`), so the operator's pre-launch health check finally consults the 563/564 work
+    winner: A1
+    ship: pending (not yet decided)
   iter-564
     lenses: new-capability, hardening/DX
     - Candidate A1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) when a product's Kth consecutive iteration dies without reaching the gate, the silent 3-day fleet outage no channel reaches today
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty: "an auth outage can hold each stage up to N x 30 min and page no one"
     - Candidate B3 -- `_notify_human_hold` keeps its own fail-open promise: the `notify_cmd` read moves inside the guard, and a non-zero exit logs the command's last stderr line
     winner: A2
-    ship: pending (not yet decided)
+    ship: PUSHED 526059a
   iter-563
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- the third post-release token is explained wherever a reader meets it: `history` labels a PUSHED+INCOMPLETE ship `shipped/incomplete`, and the status/history docstrings and roles/pm.md duty 0 stop describing a HEALTHY|BROKEN-only world
@@ -2940,4 +2950,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-295 scouted iterations
+296 scouted iterations

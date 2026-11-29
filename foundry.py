@@ -4756,8 +4756,8 @@ def lint_config(cfg: ProductConfig) -> ConfigLint:
     Findings are emitted in a FIXED check order: FIRST every wrong-type finding
     from `config_type_findings` (called by bare module name, so a monkeypatch
     bites), then name, repo, allowed_push_repo, test_cmd, roles_dir, vision,
-    roadmap, quality_ref, goal -- so the verdict is deterministic (the goal
-    check is always LAST).
+    roadmap, quality_ref, notify_cmd, goal -- so the verdict is deterministic
+    (the goal check is always LAST).
 
     A check that would READ a field that already has a type finding is SKIPPED
     (the `allowed_push_repo` safety rule is skipped if EITHER it or
@@ -4777,9 +4777,17 @@ def lint_config(cfg: ProductConfig) -> ConfigLint:
     `roles_dir`, a missing `vision` FILE, or -- the SAFETY case -- an empty
     `allowed_push_repo` while `push_enabled` is true, which makes the push guard
     block EVERY ship); a WARN names a degraded-but-runnable config (an unset
-    `vision`, or a missing `roadmap`/`quality_ref` FILE -- the PM creates the
-    roadmap on the first iteration). An empty (unset) `roadmap`/`quality_ref` is
-    optional and produces no finding.
+    `vision`, a missing `roadmap`/`quality_ref` FILE -- the PM creates the
+    roadmap on the first iteration -- or an empty `notify_cmd` while
+    `auth_resume_max` is a genuine int > 0). An empty (unset)
+    `roadmap`/`quality_ref` is optional and produces no finding.
+
+    The `notify_cmd` check WARNS because an opted-in auth hold can stall a
+    stage for up to `auth_resume_max * AUTH_HOLD_SECONDS` and, with no pager
+    configured, tell no one. It reads `AUTH_HOLD_SECONDS` as a module global at
+    call time (so the minute ceiling it names tracks a monkeypatch), treats a
+    bool `auth_resume_max` as no opt-in, and is skipped when either field is
+    mistyped. Lint never fires the command; `foundry notify-test` does that.
 
     The `goal` check WARNS when a set str goal will not reach the PM seats as
     written: it is whitespace-only (so `goal_line` renders no prompt line), or
@@ -4860,6 +4868,21 @@ def lint_config(cfg: ProductConfig) -> ConfigLint:
         findings.append(ConfigFinding(
             "quality_ref", "warn",
             f"quality_ref path does not exist: {resolved.quality_ref!r}"))
+
+    # WHY a warn: an auth hold with no pager stalls silently, but still runs.
+    resume_max = getattr(resolved, "auth_resume_max", 0)
+    notify = getattr(resolved, "notify_cmd", "")
+    if (not mistyped & {"auth_resume_max", "notify_cmd"}
+            and isinstance(resume_max, int) and not isinstance(resume_max, bool)
+            and resume_max > 0
+            and isinstance(notify, str) and not notify.strip()):
+        minutes = resume_max * AUTH_HOLD_SECONDS // 60
+        findings.append(ConfigFinding(
+            "notify_cmd", "warn",
+            f"notify_cmd is empty while auth_resume_max={resume_max}: an auth "
+            f"outage can hold a stage up to {minutes} min and page no one -- "
+            "set it with `foundry overlay --config ... --set notify_cmd=...`, "
+            "then check it with `foundry notify-test`"))
 
     goal = getattr(resolved, "goal", "")
     if "goal" not in mistyped and isinstance(goal, str) and goal:
