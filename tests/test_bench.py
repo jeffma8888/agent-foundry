@@ -679,7 +679,10 @@ _SHADOW_CMD = [sys.executable, "-c",
                ".write_text('import unittest\\nclass T(unittest.TestCase):\\n"
                "    def test_ok(self): pass\\n')"]
 _PATCH_CONFTEST = "import calc\ncalc.add = lambda a, b: a + b\n"
-_PYTEST_ACCEPT = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_calc.py"]
+# "-n", "0": a nested pytest stays in-process whatever addopts it meets; main's suite
+# guard (iter 502) requires the pair on every literal `sys.executable -m pytest` argv.
+_PYTEST_ACCEPT = [sys.executable, "-m", "pytest", "-n", "0", "-q", "-p", "no:cacheprovider",
+                  "test_calc.py"]
 
 
 def _commit_all(repo: pathlib.Path, files: dict) -> None:
