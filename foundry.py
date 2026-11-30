@@ -14229,6 +14229,22 @@ def company_status_cli(dispatch_path: str, as_json: bool = False) -> int:
 # the pipeline/dispatcher NEVER call it, so the gate and the running loop are
 # untouched. It writes NOTHING.
 # --------------------------------------------------------------------------- #
+def _ship_action_remainder(text: str | None) -> str | None:
+    """Return the stripped text after `ACTION:` on the LAST non-empty line, else None.
+
+    The one owner of the ship-sentinel rule, so the three readers cannot
+    drift apart again: `parse_ship_action`, `parse_ship_sha` and
+    `gather_reverts` (whose literal `ACTION: REVERTED` prefix once dropped the
+    reason for `ACTION:REVERTED x`). Pure and total: `None` for None/empty
+    text, no `ACTION:` line, prose after it, or a line merely containing it.
+    `run_iteration`'s substring ship decision is deliberately NOT routed here:
+    it sits on the live control path, and tightening it would change resume."""
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    if not lines or not lines[-1].startswith("ACTION:"):
+        return None
+    return lines[-1][len("ACTION:"):].strip()
+
+
 def parse_ship_action(text: str) -> str | None:
     """Extract the ship ACTION from a `final.md` body (pure, total).
 
@@ -14245,23 +14261,12 @@ def parse_ship_action(text: str) -> str | None:
     (`ACTION: MAYBE`); or an `ACTION:` line that is NOT the last non-empty line
     (prose follows it -- an in-progress or malformed artifact). Requiring the
     sentinel to be LAST matches how the artifact is emitted, so a stray earlier
-    mention can never be misread.
+    mention can never be misread. The line rule lives in `_ship_action_remainder`.
     """
-    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
-    if not lines:
-        return None
-    last = lines[-1]
-    prefix = "ACTION:"
-    if not last.startswith(prefix):
-        return None
-    # `.split()` collapses any run of whitespace after `ACTION:`, so the first
-    # element is the action token regardless of the spacing around it; a bare
-    # `ACTION:` with nothing after yields an empty list -> `None`.
-    tokens = last[len(prefix):].split()
-    if not tokens:
-        return None
-    action = tokens[0]
-    return action if action in ("PUSHED", "REVERTED") else None
+    # `.split()` collapses any whitespace run, so the first token is the action
+    # regardless of spacing; a bare `ACTION:` yields no tokens -> `None`.
+    tokens = (_ship_action_remainder(text) or "").split()
+    return tokens[0] if tokens and tokens[0] in ("PUSHED", "REVERTED") else None
 
 
 # --------------------------------------------------------------------------- #
@@ -19911,13 +19916,8 @@ def gather_reverts(cfg: ProductConfig,
         action = parse_ship_action(text)
         if action != "REVERTED":
             continue
-        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        reason = ""
-        if lines:
-            last = lines[-1]
-            prefix = "ACTION: REVERTED"
-            if last.startswith(prefix):
-                reason = last[len(prefix):].strip()
+        # action == "REVERTED" guarantees the remainder starts with that token.
+        reason = (_ship_action_remainder(text) or "")[len("REVERTED"):].strip()
         retry_class = _classify_revert(reason)
         if not reason:
             iter_dir = final_path.parent
@@ -20400,18 +20400,10 @@ def parse_ship_sha(text: str) -> str | None:
     ``ACTION: PUSHED`` with no sha, an ``ACTION:`` line that is NOT the last
     non-empty line (prose follows it), or empty / absent / unrecognized text.
     Requiring the sentinel to be LAST matches how the artifact is emitted, so a
-    stray earlier mention can never be misread."""
-    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
-    if not lines:
-        return None
-    last = lines[-1]
-    prefix = "ACTION:"
-    if not last.startswith(prefix):
-        return None
-    # `.split()` collapses runs of whitespace after `ACTION:`; a `PUSHED <sha>`
-    # yields >= 2 tokens and the sha is the token after `PUSHED`. A bare
-    # `ACTION: PUSHED` (1 token) or a `REVERTED` first token -> no sha.
-    tokens = last[len(prefix):].split()
+    stray earlier mention can never be misread (via `_ship_action_remainder`)."""
+    # A `PUSHED <sha>` remainder yields >= 2 tokens and the sha is the token
+    # after `PUSHED`; a bare `ACTION: PUSHED` or a `REVERTED` first token -> no sha.
+    tokens = (_ship_action_remainder(text) or "").split()
     if len(tokens) >= 2 and tokens[0] == "PUSHED":
         return tokens[1]
     return None

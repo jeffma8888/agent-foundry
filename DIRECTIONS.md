@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-567
+    lenses: simplification-and-deletion, performance-and-throughput
+    - Candidate A1 -- one `_ship_action_tokens(text)` reader replaces the three hand-copied "last non-empty line starts with `ACTION:`" parsers in `parse_ship_action`, `parse_ship_sha` and `gather_reverts`
+    - Candidate A2 -- item (q) sums group: the four scan-family Company* roll-ups share ONE `files_scanned`, `total_findings`, `n_flagged` (and three share ONE `total_parse_errors`)
+    - Candidate A3 -- one notify spawn: `_notify_human_hold` and `_notify_test_fire` share `_notify_spawn(cmd, kind, detail)`, and the seam's literal `timeout=30` becomes `NOTIFY_TEST_TIMEOUT_SECONDS`
+    - Candidate B1 -- run the two PM scouts concurrently behind a default-off `concurrent_pm_scouts` flag: give back min(A, B) per iteration (median 419 s fleet-wide, 25% of a _platform iteration is the serial scout phase)
+    - Candidate B2 -- the final gate's worktree suite run covers only what a clean clone cannot: run preship first, then run in the worktree ONLY the tests that SKIPPED in the clone (the live-smoke family that needs gitignored `foundry.config.json`)
+    - Candidate B3 -- the suite's two never-proposed whole-tree re-runs become fixture-scoped: test_iter511 b6 (a nested full `--collect-only` of 14.7k tests) and test_iter448 b4 real-tree (`freeze_guards()` over all of tests/ twice)
+    winner: A1
+    ship: pending (not yet decided)
   iter-566
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- `doctor` prints a `pager:` NOTE line: a pure reader of 565's lint predicate that points at `foundry notify-test`
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the informational Company roll-ups share ONE `_company_info_verdict` and ONE `_company_info_exit_code` (roadmap item (q))
     - Candidate B3 -- delete `save_work_patch`, the only non-brake `test-only` symbol, whose docstring's one claim is false
     winner: B2
-    ship: pending (not yet decided)
+    ship: PUSHED ee76545
   iter-565
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty: "an auth outage can hold each stage up to N x 30 min and page no one"
@@ -2960,4 +2970,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-297 scouted iterations
+298 scouted iterations
