@@ -397,6 +397,7 @@ in the archive.
 - iter 565 -- DX: `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty (pages no one).
 - iter 566 -- item (q): 4 info Company* roll-ups share one `verdict`, 3 share one errors-first `exit_code`.
 - iter 567 -- one `_ship_action_remainder` reader behind parse_ship_action/sha + `reverts` reason.
+- iter 568 -- docs: ARCHITECTURE documents `notify_cmd` triggers; `notify_doc_gaps` drift-checks.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

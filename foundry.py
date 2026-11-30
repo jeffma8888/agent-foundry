@@ -453,7 +453,7 @@ class ProductConfig:
     # 333). Defaults OFF for the same reason as `gap_register` above: every
     # existing config must load UNCHANGED and pay no I/O until a product opts in.
     practice_register: str = ""         # dir holding DIGEST.md ("" => feed off)
-    notify_cmd: str = ""                # shell command fired on human-required holds
+    notify_cmd: str = ""                # shell cmd paged on auth holds + post-release hotfix raises
     # iter-488: re-runs of the SAME stage after an auth hold (0 => today's
     # one-hold-then-fail). Opt-in; read only through `auth_resume_budget`.
     auth_resume_max: int = 0
@@ -895,7 +895,7 @@ def sleep_interruptible(cfg: ProductConfig, seconds: int) -> bool:
 
 
 def _notify_human_hold(cfg: ProductConfig, kind: str, detail: str) -> None:
-    """Fire the operator's notification command before a human-required hold.
+    """Page the operator before an auth hold or when post-release raises a hotfix flag.
 
     Fail-open: a missing, broken, or slow command is logged and swallowed so
     the hold proceeds exactly as if no command were configured.  Called by BARE
@@ -913,6 +913,78 @@ def _notify_human_hold(cfg: ProductConfig, kind: str, detail: str) -> None:
             log(cfg, f"notify_cmd exited {result.returncode}; continuing")
     except Exception as exc:
         log(cfg, f"notify_cmd failed ({exc!r}); continuing")
+
+
+def _notify_kind_value(arg: ast.expr | None, bindings: dict[str, str]) -> str:
+    """Resolve one pager call's kind argument to its text, or `"?"` when unknowable.
+
+    Only a string literal or a bare name bound by a module-level `NAME = "<str>"`
+    is resolvable; anything else (an unbound local, an f-string, a call) is `"?"`
+    so the doc check reports it instead of silently passing an unnamed trigger.
+    """
+    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+        return arg.value
+    if isinstance(arg, ast.Name) and arg.id in bindings:
+        return bindings[arg.id]
+    return "?"
+
+
+def notify_trigger_kinds(source: str) -> list[str]:
+    """Every kind the pager seam is called with in `source`, in source order.
+
+    WHY: ARCHITECTURE.md's "Human escalation" bullet promises which events page
+    the operator, and prose drifts unless something derives the truth from the
+    code (iter 568: two live call sites, zero doc mentions). A call counts when
+    its callee is the bare name or an attribute named after the seam; the `def`
+    itself is not a call. The kind is the 2nd positional argument or `kind=`.
+    Duplicates are kept so the list length IS the call-site count. Pure: text in,
+    list out; no I/O. Dormant -- used only by tests.
+    """
+    seam = "_notify_human_hold"
+    tree = ast.parse(source)
+    bindings = {target.id: node.value.value
+                for node in tree.body if isinstance(node, ast.Assign)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+                for target in node.targets if isinstance(target, ast.Name)}
+    calls = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else (
+            func.attr if isinstance(func, ast.Attribute) else None)
+        if name != seam:
+            continue
+        arg = node.args[1] if len(node.args) > 1 else next(
+            (kw.value for kw in node.keywords if kw.arg == "kind"), None)
+        calls.append(((node.lineno, node.col_offset),
+                      _notify_kind_value(arg, bindings)))
+    return [kind for _, kind in sorted(calls, key=lambda item: item[0])]
+
+
+def notify_doc_gaps(arch_text: str, kinds) -> list[str]:
+    """Kinds the ARCHITECTURE.md "Human escalation" bullet does not name in backticks.
+
+    WHY: pairs with `notify_trigger_kinds` so a new pager call site without its
+    doc entry reds the suite. The section runs from the first line starting
+    `- **Human escalation` up to the next `- **` or `#` line (or end of text);
+    no section means every kind is a gap, and `"?"` (an unresolvable kind) is
+    always a gap. Returns the sorted, de-duplicated gaps. Pure; dormant.
+    """
+    wanted = set(kinds)
+    if not wanted:
+        return []
+    lines = arch_text.splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if line.startswith("- **Human escalation")), None)
+    if start is None:
+        return sorted(wanted)
+    end = next((j for j in range(start + 1, len(lines))
+                if lines[j].startswith(("- **", "#"))), len(lines))
+    section = "\n".join(lines[start:end])
+    return sorted(kind for kind in wanted
+                  if kind == "?" or f"`{kind}`" not in section)
 
 
 # `notify-test` (iter 564) timeout: the same 30s cap `_notify_human_hold` uses, so
@@ -28000,7 +28072,7 @@ def run_stage(cfg: ProductConfig, iteration: int, stage: str, role_file: str,
                 f"{AUTH_HOLD_SECONDS // 60} min (failure kind: {kind}) "
                 f"-- auth hold: an expired session is not retried; "
                 f"re-authenticate to resume")
-            _notify_human_hold(cfg, kind,
+            _notify_human_hold(cfg, AUTH_HOLD_KIND,
                                f"auth hold: re-authenticate to resume "
                                f"(stage {stage}, iter {iteration})")
             # iter-488: a STOP during the hold always ends the stage; otherwise

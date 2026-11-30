@@ -199,6 +199,20 @@ backs a single stream of model calls. Adding teams slows each team's cadence;
 it never causes mutual starvation. **Never run two foundry loops (or a foundry
 loop plus another continuous agent loop) against the same account concurrently.**
 
+- **Human escalation (`notify_cmd`).** The ONLY way the loop calls a human is the
+  opt-in `notify_cmd` shell command (default empty = page nobody), fired through the
+  `_notify_human_hold` seam on exactly two triggers: `auth` -- before EVERY auth hold
+  in `run_stage`, so one held stage can page up to `auth_resume_max` + 1 times -- and
+  `hotfix` -- once, when `postrelease_step` newly raises `HOTFIX_NEEDED.md` (detail
+  capped at `HOTFIX_NOTIFY_DETAIL_CHARS`). The command gets `FOUNDRY_HOLD_KIND` and
+  `FOUNDRY_HOLD_DETAIL` in its env, and is fail-open with a 30 s timeout: a missing,
+  failing or slow pager is logged and never changes a hold or a release verdict.
+  `foundry notify-test` dry-fires it, and `lint-config` WARNs when `notify_cmd` is
+  empty while `auth_resume_max > 0`. A running loop only picks up a pager change
+  after a dispatcher restart (`foundry live-lag` shows the lag). The trigger list
+  is derived from source by `foundry.notify_trigger_kinds` and checked against this
+  bullet by `foundry.notify_doc_gaps`, so a third call site cannot ship undocumented.
+
 ## 5. Memory model
 
 Nothing is remembered in-context across stages. Durable memory is:

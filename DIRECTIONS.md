@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-568
+    lenses: performance-and-throughput, narrative-and-docs
+    - Candidate A1 -- post-release keeps the per-test timings of the suite it already runs (`PYTEST_ADDOPTS=--junitxml=<state>/postrelease_junit.xml`), and a new `foundry suite-profile --config P [--top N] [--json]` reads them, so no stage has to re-run the suite to learn where its time goes
+    - Candidate A2 -- post-release leaves the shift's critical path: the next product's scouts start while the shipped product's clone suite runs, joined before that next team's engineer stage
+    - Candidate A3 -- the suite schedules with `--dist worksteal` (one `addopts` token), re-measured at today's 14.7k-test size: 88.15 s -> 78.86 s wall (-10.5%) in the worktree
+    - Candidate B1 -- ARCHITECTURE explains the notify_cmd pager that 563-565 shipped: its two triggers, its env contract and its page-per-hold behavior, pinned by a check that fails when a new `_notify_human_hold` call site goes undocumented
+    - Candidate B2 -- the auth-hold and notify paths explain the NOT-LIVE window: README #70 / ARCHITECTURE say a pager change takes effect only after a dispatcher restart, and `notify-test` prints when the running brain predates the shipped notify code
+    - Candidate B3 -- PLATFORM_ROADMAP item (q) reports a stale figure that the PM picks bites from: "163 redundant declared lines remain (iter 530 AST census)" survived two (q) bites (556, 566); restate it from a re-run census and record the census method
+    winner: B1
+    ship: pending (not yet decided)
   iter-567
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- one `_ship_action_tokens(text)` reader replaces the three hand-copied "last non-empty line starts with `ACTION:`" parsers in `parse_ship_action`, `parse_ship_sha` and `gather_reverts`
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the final gate's worktree suite run covers only what a clean clone cannot: run preship first, then run in the worktree ONLY the tests that SKIPPED in the clone (the live-smoke family that needs gitignored `foundry.config.json`)
     - Candidate B3 -- the suite's two never-proposed whole-tree re-runs become fixture-scoped: test_iter511 b6 (a nested full `--collect-only` of 14.7k tests) and test_iter448 b4 real-tree (`freeze_guards()` over all of tests/ twice)
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 263d22e
   iter-566
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- `doctor` prints a `pager:` NOTE line: a pure reader of 565's lint predicate that points at `foundry notify-test`
@@ -2970,4 +2980,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-298 scouted iterations
+299 scouted iterations
