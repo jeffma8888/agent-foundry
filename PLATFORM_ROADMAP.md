@@ -395,6 +395,7 @@ in the archive.
 - iter 563 -- post-release fires `notify_cmd` (kind `hotfix`) when it newly raises HOTFIX_NEEDED.md.
 - iter 564 -- DX: `notify-test` verb dry-fires `notify_cmd` once and reports exit/stdout/stderr (exit 0/1/2).
 - iter 565 -- DX: `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty (pages no one).
+- iter 566 -- item (q): 4 info Company* roll-ups share one `verdict`, 3 share one errors-first `exit_code`.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

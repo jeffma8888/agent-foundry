@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-566
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- `doctor` prints a `pager:` NOTE line: a pure reader of 565's lint predicate that points at `foundry notify-test`
+    - Candidate A2 -- every `notify_cmd` fire (the real seam and `notify-test`) also exports `FOUNDRY_HOLD_PRODUCT=<cfg.name>`
+    - Candidate A3 -- `company-lint-config` text rows name the finding fields: `- _platform: 0 error(s), 1 warning(s) [WARNINGS] -- warn: notify_cmd`
+    - Candidate B1 -- one notify spawn: `_notify_human_hold` fires through `_notify_test_fire`, so the pager and its dry-fire cannot drift
+    - Candidate B2 -- the informational Company roll-ups share ONE `_company_info_verdict` and ONE `_company_info_exit_code` (roadmap item (q))
+    - Candidate B3 -- delete `save_work_patch`, the only non-brake `test-only` symbol, whose docstring's one claim is false
+    winner: B2
+    ship: pending (not yet decided)
   iter-565
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `lint-config` WARNs when `auth_resume_max > 0` and `notify_cmd` is empty: "an auth outage can hold each stage up to N x 30 min and page no one"
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `classify_event` gives an auth-hold line its own `hold` kind (rule placed BEFORE `backoff`), so `foundry events --kind hold [--json]` becomes the human-needed feed that an existing cron or tailer can page from, with no `notify_cmd` at all
     - Candidate B3 -- `doctor` gets a `pager:` drift line (`UNSET -- auth_resume_max=24 can hold a stage up to 12 h and notify_cmd is empty: foundry overlay --config ... --set notify_cmd=...; then foundry notify-test`), so the operator's pre-launch health check finally consults the 563/564 work
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 4024108
   iter-564
     lenses: new-capability, hardening/DX
     - Candidate A1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) when a product's Kth consecutive iteration dies without reaching the gate, the silent 3-day fleet outage no channel reaches today
@@ -2950,4 +2960,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-296 scouted iterations
+297 scouted iterations

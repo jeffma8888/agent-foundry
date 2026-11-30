@@ -13816,6 +13816,63 @@ def _company_scan_verdict(rollup: CompanyRollupCounts) -> str:
     return {0: "clean", 1: "ATTENTION", 2: "no enabled products"}[rollup.exit_code]
 
 
+def _company_info_exit_code(rollup: CompanyRollupCounts) -> int:
+    """The errors-first `exit_code` the INFORMATIONAL roll-ups share (item (q)).
+
+    ONE body for `CompanyHistory`, `CompanyTiming` and `CompanyEvents`, each of
+    which assigns it in its OWN class body as
+    `exit_code = property(_company_info_exit_code)` (the iter 207 precedent). It
+    replaces three AST-identical hand-copies: three copies of one decision means
+    a fix can land in two of them and the drift is invisible.
+
+    The rule: `1` when `errors` is non-empty (a structural read/parse/gather
+    failure -- the ONLY thing these roll-ups gate on), else `2` when NO products
+    were gathered (every item disabled or `work_items` empty -- reachable only
+    with `errors` empty), else `0`. Domain content never gates, because each
+    roll-up is informational like its per-product verb:
+    - history: a past `BROKEN` inside a team's ledger does NOT gate, so a past
+      BROKEN does not gate the company either (current attention is
+      `company-status`'s job);
+    - timing: a product with ZERO measured timings still counts as a product, so
+      zero measured timings still exits 0, and slow-but-fixed timings exit 0 too
+      (raising a speed story is the per-product `timing` job);
+    - events: parse_errors NEVER changes the verdict (a malformed line is a
+      diagnostic, not a gate), and a product that showed ZERO events still
+      counts in `n_products`, so it does not force exit 2.
+
+    `CompanyChangelog` keeps its OWN `exit_code`, because its body differs: a
+    fleet where nothing shipped (`total_entries == 0`) is noteworthy and exits
+    1. Stays a module-level function, not a `CompanyRollupCounts` property,
+    because iter 153 pins the mixin's property set to exactly the three counts.
+    Assigned UNANNOTATED so the dataclass decorator never mistakes it for a field.
+    """
+    if rollup.errors:
+        return 1
+    if rollup.n_products == 0:
+        return 2
+    return 0
+
+
+def _company_info_verdict(rollup: CompanyRollupCounts) -> str:
+    """The company `verdict` token the four INFORMATIONAL roll-ups share (item (q)).
+
+    ONE body for `CompanyChangelog`, `CompanyHistory`, `CompanyTiming` and
+    `CompanyEvents`, each of which assigns it in its OWN class body as
+    `verdict = property(_company_info_verdict)`. It replaces four AST-identical
+    hand-copies, each of which claimed to be the ONE source of truth.
+
+    The single human token for the current `exit_code` -- `"OK"` (0) /
+    `"ERRORS"` (1) / `"no enabled products"` (2). ONE source of truth for both
+    `render()`'s last line and the JSON `verdict` key, so the text and the
+    machine payload can never drift from the exit code. Reads only `exit_code`,
+    so it is indifferent to WHICH exit rule the class uses (`CompanyChangelog`
+    keeps its own). These are NOT the scan family's tokens (`clean` /
+    `ATTENTION`), which is why it is a separate function from
+    `_company_scan_verdict`.
+    """
+    return {0: "OK", 1: "ERRORS", 2: "no enabled products"}[rollup.exit_code]
+
+
 def _company_scan_to_dict(rollup: CompanyRollupCounts) -> dict:
     """The JSON payload the three SCANNER roll-ups share (item (q)).
 
@@ -19956,13 +20013,7 @@ class CompanyChangelog(CompanyRollupCounts):
             return 1
         return 0
 
-    @property
-    def verdict(self) -> str:
-        """The single human token for the current `exit_code` -- `"OK"` (0) /
-        `"ERRORS"` (1) / `"no enabled products"` (2). ONE source of truth for
-        both `render()`'s last line and the JSON `verdict` key, so the text and
-        the machine payload can never drift from the exit code."""
-        return {0: "OK", 1: "ERRORS", 2: "no enabled products"}[self.exit_code]
+    verdict = property(_company_info_verdict)
 
     def render(self) -> str:
         """A deterministic multi-line company changelog report (the CLI's contract).
@@ -21266,29 +21317,9 @@ class CompanyHistory(CompanyRollupCounts):
         """Company broken = the SUM of every gathered product's `broken`."""
         return sum(p.broken for p in self.products)
 
-    @property
-    def exit_code(self) -> int:
-        """Scriptable verdict, errors-first: `1` when `errors` is non-empty
-        (a structural read/parse failure -- the ONLY thing history gates on),
-        else `2` when NO products were gathered (every item disabled or
-        `work_items` empty -- reachable only with `errors` empty), else `0`.
+    exit_code = property(_company_info_exit_code)
 
-        A past `BROKEN` inside a team's ledger does NOT gate: company-history is
-        informational, exactly like per-product `history` (current attention is
-        `company-status`'s job)."""
-        if self.errors:
-            return 1
-        if self.n_products == 0:
-            return 2
-        return 0
-
-    @property
-    def verdict(self) -> str:
-        """The single human token for the current `exit_code` -- `"OK"` (0) /
-        `"ERRORS"` (1) / `"no enabled products"` (2). ONE source of truth for
-        both `render()`'s last line and the JSON `verdict` key, so the text and
-        the machine payload can never drift from the exit code."""
-        return {0: "OK", 1: "ERRORS", 2: "no enabled products"}[self.exit_code]
+    verdict = property(_company_info_verdict)
 
     def render(self) -> str:
         """A deterministic multi-line company ledger report (the CLI's contract).
@@ -24087,30 +24118,9 @@ class CompanyTiming(CompanyRollupCounts):
         pool = self._pool
         return sum(pool) / len(pool) if pool else None
 
-    @property
-    def exit_code(self) -> int:
-        """Scriptable verdict, errors-first: `1` when `errors` is non-empty (a
-        structural read/parse failure -- the ONLY thing timing gates on), else `2`
-        when NO products were gathered (every item disabled or `work_items` empty
-        -- reachable only with `errors` empty), else `0`.
+    exit_code = property(_company_info_exit_code)
 
-        A gathered product with ZERO measured timings does NOT force exit 2 (it
-        still counts as a product -> exit 0); a company full of slow-but-fixed
-        timings still exits 0 (timing is informational, exactly like per-product
-        `timing` -- raising a speed story is item-7-bite-2's per-product job)."""
-        if self.errors:
-            return 1
-        if self.n_products == 0:
-            return 2
-        return 0
-
-    @property
-    def verdict(self) -> str:
-        """The single human token for the current `exit_code` -- `"OK"` (0) /
-        `"ERRORS"` (1) / `"no enabled products"` (2). ONE source of truth for
-        both `render()`'s last line and the JSON `verdict` key, so the text and
-        the machine payload can never drift from the exit code."""
-        return {0: "OK", 1: "ERRORS", 2: "no enabled products"}[self.exit_code]
+    verdict = property(_company_info_verdict)
 
     def _rollup(self) -> str:
         """The company timing rollup as a substring: `measured {measured}/{total}`
@@ -25789,33 +25799,9 @@ class CompanyEvents(CompanyRollupCounts):
         teams have recent activity" at a glance, without expanding the breakdown."""
         return sum(1 for p in self.products if p.shown > 0)
 
-    @property
-    def exit_code(self) -> int:
-        """Scriptable verdict, errors-first (INFORMATIONAL like history/timing,
-        UNLIKE gating weak-tests): `1` when `errors` is non-empty (a structural
-        gather failure -- the ONLY thing events gates on), else `2` when NO
-        products were gathered (every item disabled or `work_items` empty --
-        reachable only with `errors` empty), else `0`.
+    exit_code = property(_company_info_exit_code)
 
-        `parse_errors` NEVER changes the verdict (a malformed line is a
-        diagnostic, not a gate). A gathered product that showed ZERO events (its
-        own `EventsSummary.exit_code == 2`) does NOT force company exit 2 -- it
-        still counts in `n_products`, so with no structural errors the company
-        exits 0 (mirroring `company-timing`, where a product with zero measured
-        timings does not force exit 2)."""
-        if self.errors:
-            return 1
-        if self.n_products == 0:
-            return 2
-        return 0
-
-    @property
-    def verdict(self) -> str:
-        """The single human token for the current `exit_code` -- `"OK"` (0) /
-        `"ERRORS"` (1) / `"no enabled products"` (2). ONE source of truth for
-        both `render()`'s last line and the JSON `verdict` key, so the text and
-        the machine payload can never drift from the exit code."""
-        return {0: "OK", 1: "ERRORS", 2: "no enabled products"}[self.exit_code]
+    verdict = property(_company_info_verdict)
 
     def _rollup(self) -> str:
         """The company events rollup as a substring: `{shown} shown of {matched}
