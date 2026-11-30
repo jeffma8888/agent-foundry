@@ -29,7 +29,6 @@ the failure it is meant to catch.
 
 STATUS (iter 458): ledger and archive current through 458 (193/194/199/201/203/205/221-225/241 never shipped,
 none owes a row; 230 re-landed as 231, keeps its row).
-ITERATIONS 245-319 NEVER RAN (a 36.6 h infra outage; no commit exists, so none owes a row) -- verbatim record in the archive.
 STILL OPEN:
 (d), (j), (k), and (o).
 NEXT UP, in value order: (a) Only the OPTIONAL 25-guard
@@ -398,6 +397,7 @@ in the archive.
 - iter 566 -- item (q): 4 info Company* roll-ups share one `verdict`, 3 share one errors-first `exit_code`.
 - iter 567 -- one `_ship_action_remainder` reader behind parse_ship_action/sha + `reverts` reason.
 - iter 568 -- docs: ARCHITECTURE documents `notify_cmd` triggers; `notify_doc_gaps` drift-checks.
+- iter 569 -- DX: `company-changelog --since Nd|YYYY-MM-DD` scopes the fleet roll-up to a date window.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

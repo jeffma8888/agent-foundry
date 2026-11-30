@@ -20149,7 +20149,8 @@ def summarize_company_changelog(*, dispatch_path: str,
 
 
 def company_changelog_cli(dispatch_path: str, limit: int | None = None,
-                          as_json: bool = False) -> int:
+                          as_json: bool = False,
+                          since: str | None = None) -> int:
     """On-demand CLI: roll every ENABLED team's changelog into ONE company view.
 
     Reads the DISPATCH config at `dispatch_path` (`foundry.config.json`, NOT a
@@ -20160,6 +20161,15 @@ def company_changelog_cli(dispatch_path: str, limit: int | None = None,
     `limit` flows through to EVERY `gather_changelog(cfg, limit)` call
     (most-recent N per team). A DISABLED item is recorded in `disabled` (by
     name) and never loaded.
+
+    `since` (a `parse_since` `YYYY-MM-DD`) narrows EVERY team to ship commits
+    on or after that date via `gather_changelog(cfg, limit, since)`, so "what
+    shipped across the fleet this week" is one command (`--limit` has no
+    calendar meaning and teams ship at very different rates). The window
+    filters first, then `limit` keeps the newest N. A team quiet in the window
+    still reports `0 entries`, so going quiet is visible, not hidden. Omitted,
+    the gather call is the exact two-argument `(cfg, limit)` form, so the
+    default output is unchanged and two-parameter gather fakes keep working.
 
     Resilient (Behaviors 9-10): if reading/parsing the dispatch config fails
     (missing / not JSON / not an object) it prints a report recording ONE
@@ -20175,7 +20185,8 @@ def company_changelog_cli(dispatch_path: str, limit: int | None = None,
     monkeypatched the filesystem is untouched."""
     return _company_rollup_cli(dispatch_path, as_json,
                                gather_changelog, summarize_company_changelog,
-                               gather_args=(limit,))
+                               gather_args=((limit,) if since is None
+                                            else (limit, since)))
 
 
 # --------------------------------------------------------------------------- #
@@ -32465,7 +32476,11 @@ def main(argv: list[str] | None = None) -> int:
     ccl.add_argument("--json", action="store_true",
                      help="emit the company roll-up as one JSON document "
                           "(machine-readable) instead of the human report; "
-                          "same 0/1/2 exit code, honours --limit")
+                          "same 0/1/2 exit code, honours --limit and --since")
+    ccl.add_argument("--since", type=parse_since, default=None,
+                     help="show only each team's ship commits on or after a "
+                          "date: Nd (N days ago, e.g. 7d) or YYYY-MM-DD; "
+                          "composes with --limit (window first)")
     # `stop` is the WRITE half of the contract `company-stops` above READS: it
     # writes a sentinel carrying a REASON, which the documented alternative
     # (`touch STOP`, zero bytes) cannot do -- and a reason-less sentinel is
@@ -32801,7 +32816,7 @@ def main(argv: list[str] | None = None) -> int:
         return company_stops_cli(args.config, as_json=args.json)
     if args.cmd == "company-changelog":
         return company_changelog_cli(args.config, limit=args.limit,
-                                     as_json=args.json)
+                                     as_json=args.json, since=args.since)
     if args.cmd == "company-history":
         return company_history_cli(args.config, limit=args.limit,
                                    as_json=args.json)

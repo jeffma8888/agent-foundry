@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-569
+    lenses: narrative-and-docs, new-capability
+    - Candidate A1 -- ARCHITECTURE's notify_cmd bullet stops saying a pager change needs a dispatcher restart: a `notify_cmd` edit applies at the next shift, and only a pager CODE change waits for a restart
+    - Candidate A2 -- doctor's `roadmap-index:` line reports the binding brake (test_iter447 EB3's 45819-char ceiling), not only the 54000-char wall
+    - Candidate A3 -- PLATFORM_ROADMAP.md's two stale figures are restated from git: `STATUS (iter 458)` and item (q)'s "163 redundant declared lines (iter 530 AST census)"
+    - Candidate B1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) when a product's 3rd consecutive iteration dies before the gate, whatever the failure kind
+    - Candidate B2 -- `foundry pins --config P [--json]`: list every OPERATOR bullet above the archive heading with its ship evidence (DIRECTIONS.md winner + PUSHED sha, a matching `- RETIRED` line), so "is a pin open?" becomes one command
+    - Candidate B3 -- `company-changelog --since Nd|YYYY-MM-DD` (and `company-events --since`): the fleet's "what shipped this week" in one command
+    winner: B3
+    ship: pending (not yet decided)
   iter-568
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- post-release keeps the per-test timings of the suite it already runs (`PYTEST_ADDOPTS=--junitxml=<state>/postrelease_junit.xml`), and a new `foundry suite-profile --config P [--top N] [--json]` reads them, so no stage has to re-run the suite to learn where its time goes
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the auth-hold and notify paths explain the NOT-LIVE window: README #70 / ARCHITECTURE say a pager change takes effect only after a dispatcher restart, and `notify-test` prints when the running brain predates the shipped notify code
     - Candidate B3 -- PLATFORM_ROADMAP item (q) reports a stale figure that the PM picks bites from: "163 redundant declared lines remain (iter 530 AST census)" survived two (q) bites (556, 566); restate it from a re-run census and record the census method
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 35c7fdb
   iter-567
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- one `_ship_action_tokens(text)` reader replaces the three hand-copied "last non-empty line starts with `ACTION:`" parsers in `parse_ship_action`, `parse_ship_sha` and `gather_reverts`
@@ -2980,4 +2990,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-299 scouted iterations
+300 scouted iterations
