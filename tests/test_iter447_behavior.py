@@ -19,6 +19,15 @@ BASELINE resolved from git history: the newest commit whose index does NOT yet
 carry the `- iter 447 ` ledger row.  This is the same mechanism test_iter365 uses
 and is stable before, during, and after the commit.
 
+AFTER end re-anchored (`[ENG iter570]`, the rot bug test_iter365 fixed at
+`[ENG iter366]`): EB3's shrink and EB4's headroom-gain pins ask whether iteration
+447's move freed >= 2,500 chars, a question about a frozen PAIR of commits.  They
+measured the LIVE worktree, so every later mandatory duty-3 ledger row ate into
+their margin until it capped the index at 45,819 chars.  They now measure
+`_shipped_index()`, the index as 447's own commit shipped it.  The wall and
+consistency pins still read the live INDEX; the real budgets (54,000-char wall,
+doctor's margin, the absolute-floor brakes) live elsewhere and stay in force.
+
 ISOLATION CONTRACT (HONORED): written ONLY from the iter-447 PM spec, the
 product's own observable surface by importing `foundry` and CALLING its public
 helpers, the two TRACKED roadmap files, and the conventions of `tests/`.  The
@@ -100,6 +109,30 @@ def _baseline():
             _BASELINE_CACHE.append((sha, blob, arc or ""))
             return _BASELINE_CACHE[0]
     return None
+
+
+def _shipped_index() -> str:
+    """The index text as iteration 447 ACTUALLY SHIPPED it, not as it stands today.
+
+    WHY: EB3/EB4's shrink and gain are properties of 447's own commit; measuring
+    the live tree made each later ledger row a false regression (`[ENG iter570]`).
+    Mirrors test_iter365's resolution: newest-first over the commits touching the
+    index, the OLDEST one still carrying the `- iter 447 ` row introduced it.
+    Falls back to the worktree text of `INDEX` (read at call time, so a
+    monkeypatched `INDEX` is honoured) when git/history is unavailable or no
+    commit carries the row yet.  Deliberately uncached: `_git` and `INDEX` are
+    seams a test may script, and a cache would pin the first reading.
+    """
+    log = _git("log", "--format=%H", "--", "PLATFORM_ROADMAP.md")
+    introduced = None
+    for sha in (log or "").split():
+        blob = _git("show", "%s:PLATFORM_ROADMAP.md" % sha)
+        if blob is None:
+            continue
+        if not any(ln.startswith(ROW_447) for ln in blob.splitlines()):
+            break
+        introduced = blob
+    return introduced if introduced is not None else _text(INDEX)
 
 
 def _need_baseline():
@@ -248,7 +281,7 @@ def test_eb2_archive_is_append_only():
 # --------------------------------------------------------------------------
 def test_eb3_index_shrank_by_at_least_2500_chars():
     _sha, base, _arc = _need_baseline()
-    now_len = len(_text(INDEX))
+    now_len = len(_shipped_index())
     shrink = len(base) - now_len
     assert shrink >= MIN_SHRINK, (
         "index shrank only %d chars (baseline %d -> %d); EB3 wants >= %d"
@@ -266,7 +299,7 @@ def test_eb3_shrink_matches_spec_measurement():
 # EB4: doctor reports increased headroom
 # --------------------------------------------------------------------------
 def test_eb4_headroom_increased_by_at_least_2500():
-    budget = foundry.roadmap_index_budget(_text(INDEX))
+    budget = foundry.roadmap_index_budget(_shipped_index())
     gain = budget.headroom - PRE_MOVE_HEADROOM
     assert gain >= MIN_HEADROOM_GAIN, (
         "headroom gain is %d (now %d, was %d); EB4 wants >= %d"

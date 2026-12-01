@@ -1427,6 +1427,13 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # field-list pin gains the defaulted timed_out field; the
                 # CmdResult(ok, out) constructor it protects is unchanged.
                 "tests/test_iter378_behavior.py",
+                # iter 570: FORCED re-anchor (the test_iter365 rot-bug fix).
+                # EB3's shrink and EB4's headroom-gain pins measure
+                # `_shipped_index()`, the index as 447's own commit shipped it,
+                # not the live tree, which capped the index at 45,819 chars.
+                # No newest-ness pin touched: `newest_ness_pin_sites` over that
+                # file is `()` at HEAD AND in the worktree.
+                "tests/test_iter447_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the

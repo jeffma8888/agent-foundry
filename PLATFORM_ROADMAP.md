@@ -398,6 +398,7 @@ in the archive.
 - iter 567 -- one `_ship_action_remainder` reader behind parse_ship_action/sha + `reverts` reason.
 - iter 568 -- docs: ARCHITECTURE documents `notify_cmd` triggers; `notify_doc_gaps` drift-checks.
 - iter 569 -- DX: `company-changelog --since Nd|YYYY-MM-DD` scopes the fleet roll-up to a date window.
+- iter 570 -- tests: test_iter447 EB3/EB4 pin the index as 447 shipped it (hidden 45819 cap gone).
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

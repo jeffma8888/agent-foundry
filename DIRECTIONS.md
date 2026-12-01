@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-570
+    lenses: new-capability, hardening/DX
+    - Candidate A1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) on a product's 3rd consecutive iteration that ends with no gate verdict, whatever the failure kind
+    - Candidate A2 -- `company-events --since Nd|YYYY-MM-DD`: the fleet event feed gets the same calendar window that per-product `events --since` (539) and `company-changelog --since` (569) already have
+    - Candidate A3 -- `foundry drain [--dry-run] [--json]`: the operator verb that makes shipped code live. It sends SIGUSR1 to the drain-armed brain only after confirming that pid's OWN argv runs `dispatcher.py`, and prints the relaunch step
+    - Candidate B1 -- the roadmap index's hidden 28-char ceiling goes away: test_iter447 EB3/EB4 measure the index as iteration 447 SHIPPED it, as test_iter365 already does
+    - Candidate B2 -- `foundry single-brain` counts a brain only when `dispatcher.py` is the interpreter's SCRIPT argument, so a running stage is no longer reported as a second dispatcher
+    - Candidate B3 -- one shared, compaction-proof "has iteration N shipped at HEAD?" helper in tests/conftest.py, plus a forward brake, so HEAD-comparison tests stop self-invalidating on ship
+    winner: B1
+    ship: pending (not yet decided)
   iter-569
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- ARCHITECTURE's notify_cmd bullet stops saying a pager change needs a dispatcher restart: a `notify_cmd` edit applies at the next shift, and only a pager CODE change waits for a restart
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `foundry pins --config P [--json]`: list every OPERATOR bullet above the archive heading with its ship evidence (DIRECTIONS.md winner + PUSHED sha, a matching `- RETIRED` line), so "is a pin open?" becomes one command
     - Candidate B3 -- `company-changelog --since Nd|YYYY-MM-DD` (and `company-events --since`): the fleet's "what shipped this week" in one command
     winner: B3
-    ship: pending (not yet decided)
+    ship: PUSHED 6eab072
   iter-568
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- post-release keeps the per-test timings of the suite it already runs (`PYTEST_ADDOPTS=--junitxml=<state>/postrelease_junit.xml`), and a new `foundry suite-profile --config P [--top N] [--json]` reads them, so no stage has to re-run the suite to learn where its time goes
@@ -2990,4 +3000,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-300 scouted iterations
+301 scouted iterations
