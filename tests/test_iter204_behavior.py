@@ -1434,6 +1434,19 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # No newest-ness pin touched: `newest_ness_pin_sites` over that
                 # file is `()` at HEAD AND in the worktree.
                 "tests/test_iter447_behavior.py",
+                # iter 571: FORCED flip of test_iter200's b5 "known limitation"
+                # pin -- the `-c` prompt-text fixture now asserts False, because
+                # `dispatcher_proc_match` reads the interpreter's SCRIPT token.
+                # No newest-ness pin touched: `newest_ness_pin_sites` over that
+                # file is `()` at HEAD AND in the worktree.
+                "tests/test_iter200_behavior.py",
+                # iter 571 ALSO: FORCED scope-gate of test_iter570 EB8 (the
+                # test_iter544 b10 pattern). Its "foundry.py has no uncommitted
+                # change" check now skips once HEAD's roadmap carries
+                # `- iter 570 `, so 571's matcher fix no longer turns it red.
+                # `newest_ness_pin_sites` over that file is `()` at HEAD AND in
+                # the worktree.
+                "tests/test_iter570_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the

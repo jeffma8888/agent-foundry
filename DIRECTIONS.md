@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-571
+    lenses: hardening/DX, integration-and-adoption
+    - Candidate A1 -- `foundry single-brain` stops counting a running agent stage as a second brain: the token after the interpreter's options must BE the script `dispatcher.py`, so `-m foundry_engine -- <prompt mentioning dispatcher.py>` no longer matches
+    - Candidate A2 -- a tracked `.python-version` pins the suite interpreter, so preship/post-release verify a ship on the same CPython the brain runs
+    - Candidate A3 -- test_iter365/447's history walks key on the ship commit's `(foundry iter N)` subject, not on the ledger row still being in the index, so those two rows become archivable as the roadmap contract says they are
+    - Candidate B1 -- the speed-story flag consults the machine load that post-release already records: a borderline-slow suite measured under heavy contention no longer raises `SPEED_STORY_NEEDED.md`
+    - Candidate B2 -- `history` labels a PUSHED + `POSTRELEASE: INCOMPLETE` ship `shipped/incomplete`, so the 562 token reaches the ledger and `--json` rows that scouts and scripts read
+    - Candidate B3 -- `foundry timing` rows (text and `--json`) carry each ship's recorded load per core, so "is verify-time trending up?" can tell a slow suite from a busy machine
+    winner: A1
+    ship: pending (not yet decided)
   iter-570
     lenses: new-capability, hardening/DX
     - Candidate A1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) on a product's 3rd consecutive iteration that ends with no gate verdict, whatever the failure kind
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `foundry single-brain` counts a brain only when `dispatcher.py` is the interpreter's SCRIPT argument, so a running stage is no longer reported as a second dispatcher
     - Candidate B3 -- one shared, compaction-proof "has iteration N shipped at HEAD?" helper in tests/conftest.py, plus a forward brake, so HEAD-comparison tests stop self-invalidating on ship
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 8f4de60
   iter-569
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- ARCHITECTURE's notify_cmd bullet stops saying a pager change needs a dispatcher restart: a `notify_cmd` edit applies at the next shift, and only a pager CODE change waits for a restart
@@ -3000,4 +3010,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-301 scouted iterations
+302 scouted iterations

@@ -252,20 +252,21 @@ def test_b4b_pattern_match_is_basename_equality(command, expected):
 
 
 # ==========================================================================
-# Behavior 5 -- KNOWN LIMITATION, pinned deliberately so a later simplification
-#               cannot drop half (a): half (b) alone does NOT reject a bystander,
-#               because the pattern appears in prompt text as a real token.
+# Behavior 5 -- the former KNOWN LIMITATION, LIMITATION CLOSED BY ITER 571:
+#               half (b) now reads the interpreter's SCRIPT token, so prompt
+#               text under `-c` (or `-m`) no longer matches. Half (a) is still
+#               what rejects the measured NON-interpreter bystander below.
 # ==========================================================================
-def test_b5_known_limitation_prompt_text_under_an_interpreter_still_matches():
+def test_b5_limitation_closed_by_iter571_prompt_text_under_an_interpreter_no_longer_matches():
     fixture = ("/usr/bin/python3 -c "
                "print('keep foundry.py and dispatcher.py importable')")
     # precondition FIRST -- without it the pin silently stops testing anything
     assert "dispatcher.py" in fixture.split(), (
         "fixture must carry `dispatcher.py` as a whitespace-delimited token, "
-        "or this pin no longer exercises the limitation")
-    assert foundry.dispatcher_proc_match(fixture) is True, (
-        "documented limitation: half (b) cannot tell a script argument from "
-        "prose, so half (a) is what discriminates today -- do not drop it")
+        "or this pin no longer exercises the former limitation")
+    assert foundry.dispatcher_proc_match(fixture) is False, (
+        "limitation closed by iter 571: `-c` means there is no script file, "
+        "so a pattern token in its inline code is prose, not a brain")
 
 
 def test_b5_half_a_is_what_discriminates_the_measured_bystander():

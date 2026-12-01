@@ -307,7 +307,20 @@ def test_eb8_import_foundry_and_dispatcher():
     assert proc.returncode == 0, proc.stderr
 
 
+def _pre_ship_scope_live() -> bool:
+    """True only while iter 570's own ledger row is not yet in HEAD's roadmap.
+
+    WHY: "foundry.py / dispatcher.py uncommitted-clean" is a scope check for
+    570's test-only change. Once 570 ships, HEAD carries its row and a LATER
+    iteration's legitimate code edit must not turn this red (the test_iter544
+    b10 pattern; iter 571's matcher fix was the first to trip it)."""
+    text = _git("show", "HEAD:PLATFORM_ROADMAP.md")
+    return text is not None and "- iter 570 " not in text
+
+
 def test_eb8_shipping_modules_have_no_uncommitted_change():
+    if not _pre_ship_scope_live():
+        pytest.skip("iter 570 already shipped; scope check is inert")
     out = _git("status", "--porcelain", "--", "foundry.py", "dispatcher.py")
     if out is None:
         pytest.skip("git unavailable -- missing INFRA")

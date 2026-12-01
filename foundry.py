@@ -1501,6 +1501,10 @@ def run_doctor_cli(cfg: ProductConfig) -> int:
 # (the launch wrapper), `node`, `bash` and every other non-interpreter host. Matched
 # with `fullmatch`, so `pythonw` and `mypython3` cannot pass.
 _PY_INTERPRETER_RE = re.compile(r"python[0-9.]*", re.IGNORECASE)
+# CPython options that END the option scan without naming a script file, and the
+# options whose NEXT token is their value (so it must not be read as the script).
+_PY_NO_SCRIPT_OPTS = frozenset({"-m", "-c", "-"})
+_PY_VALUE_OPTS = frozenset({"-X", "-W"})
 
 
 def dispatcher_proc_match(command: str, *, pattern: str = "dispatcher.py") -> bool:
@@ -1521,27 +1525,44 @@ def dispatcher_proc_match(command: str, *, pattern: str = "dispatcher.py") -> bo
       (a) the command's FIRST whitespace-delimited token, taken as its `/`-basename,
           is a python interpreter -- this is what drops the `uv run` wrapper so one
           brain counts exactly ONCE, plus every non-interpreter bystander;
-      (b) some LATER token's `/`-basename is EXACTLY `pattern` -- exact, so
+      (b) the interpreter's SCRIPT -- the first token after it that is not an
+          option -- has a `/`-basename EXACTLY equal to `pattern`. Exact, so
           `predispatcher.py` and `dispatcher.pyc` are rejected while
           `/a/b/dispatcher.py` is accepted.
 
-    Half (a) is the LOAD-BEARING half and must not be "simplified" away: half (b)
-    ALONE does not reject the measured agent bystander, whose prompt text happens to
-    contain `dispatcher.py` as a whitespace-delimited token. The residual fail-open
-    is stated rather than hidden -- an interpreter whose PATH contains spaces, or a
-    renamed interpreter binary, is missed, and a python process that merely mentions
-    the pattern in prose still matches.
+    WHY half (b) reads the SCRIPT and not "any later token" (iter 571): while the
+    loop runs, an agent stage is almost always alive as `python -m foundry_engine
+    -- <prompt>`, and prompts routinely carry `dispatcher.py` as a real token, so
+    "any later token" said CONFLICT on a healthy machine. The grammar mirrors
+    CPython's: `-X`/`-W` consume their value token, any other `-`-led token is a
+    value-less option, and `-m`, `-c` or a lone `-` mean "no script file" -- the
+    scan stops there with False. Nothing after the script is consulted, because
+    those tokens are the SCRIPT's arguments, never the interpreter's.
+
+    Half (a) still must not be "simplified" away: half (b) alone accepts a
+    non-interpreter whose own argv happens to name the pattern. The residual
+    fail-open is stated rather than hidden -- a renamed interpreter binary, an
+    interpreter PATH containing spaces, or an unknown option that TAKES a value
+    (its value would be read as the script) can make a real brain be missed.
 
     PURE and TOTAL: no I/O, and it returns a `bool` for any `str` input (empty,
     whitespace-only, non-ASCII, or very long) rather than raising, so no caller
     needs a guard around it.
     """
     tokens = command.split()
-    if len(tokens) < 2:
-        return False  # a bare interpreter with no script token is not a brain
-    if not _PY_INTERPRETER_RE.fullmatch(tokens[0].rsplit("/", 1)[-1]):
+    if not tokens or not _PY_INTERPRETER_RE.fullmatch(tokens[0].rsplit("/", 1)[-1]):
         return False
-    return any(tok.rsplit("/", 1)[-1] == pattern for tok in tokens[1:])
+    rest = iter(tokens[1:])
+    for tok in rest:
+        if tok in _PY_NO_SCRIPT_OPTS:
+            return False  # module / inline code / stdin: there is no script file
+        if tok in _PY_VALUE_OPTS:
+            next(rest, None)  # the option's value is never the script
+            continue
+        if tok.startswith("-"):
+            continue  # a value-less option such as -u, -B, -uB
+        return tok.rsplit("/", 1)[-1] == pattern
+    return False  # options only: a bare interpreter is not a brain
 
 
 def scan_process_rows() -> tuple[tuple[int, str], ...]:
