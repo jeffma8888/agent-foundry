@@ -52,6 +52,7 @@ sys.path.insert(0, str(_ROOT))
 
 import foundry  # noqa: E402
 import dispatcher  # noqa: E402  -- in-process import-safety probe
+from _shared import ledger_row_commits  # noqa: E402  -- iter 574 pickaxe fast path
 
 THIS_ITER = 447
 
@@ -97,6 +98,14 @@ def _baseline():
     """(sha, index_text, archive_text) for the newest commit BEFORE this iteration."""
     if _BASELINE_CACHE:
         return _BASELINE_CACHE[0]
+    # iter 574: one pickaxe resolves the commit pair; None -> the unchanged walk below.
+    fast = ledger_row_commits(_git, ROW_447)
+    if fast is not None:
+        blob = _git("show", "%s:PLATFORM_ROADMAP.md" % fast[1])
+        if blob is not None:
+            arc = _git("show", "%s:PLATFORM_ROADMAP_ARCHIVE.md" % fast[1])
+            _BASELINE_CACHE.append((fast[1], blob, arc or ""))
+            return _BASELINE_CACHE[0]
     log = _git("log", "--format=%H", "--", "PLATFORM_ROADMAP.md")
     if not log:
         return None
@@ -123,6 +132,12 @@ def _shipped_index() -> str:
     commit carries the row yet.  Deliberately uncached: `_git` and `INDEX` are
     seams a test may script, and a cache would pin the first reading.
     """
+    # iter 574: one pickaxe resolves the commit pair; None -> the unchanged walk below.
+    fast = ledger_row_commits(_git, ROW_447)
+    if fast is not None:
+        blob = _git("show", "%s:PLATFORM_ROADMAP.md" % fast[0])
+        if blob is not None:
+            return blob
     log = _git("log", "--format=%H", "--", "PLATFORM_ROADMAP.md")
     introduced = None
     for sha in (log or "").split():

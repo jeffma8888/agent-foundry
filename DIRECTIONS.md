@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-574
+    lenses: performance-and-throughput, narrative-and-docs
+    - Candidate A1 -- test_iter365/447 resolve "which commit added ledger row N" with ONE `git log -S` pickaxe instead of a `git show` per commit
+    - Candidate A2 -- each `company-*` live smoke reuses ONE fleet scan for its human and JSON render (573 B1, re-measured)
+    - Candidate A3 -- test_iter511 b6 counts collection drops from the suite's OWN collection instead of a nested whole-suite `pytest --collect-only`
+    - Candidate B1 -- `single-brain` / `preflight` `--pattern` help and README #13/#15 say what the matcher really compares: the interpreter's script BASENAME, exactly, not a "process-command pattern"
+    - Candidate B2 -- SPEED_STORY_NEEDED.md and ARCHITECTURE item 7 stop reporting a suite time with no load context: the flag carries the `- load_avg:` that post-release already measured, and ARCHITECTURE names every `postrelease.md` body key
+    - Candidate B3 -- ARCHITECTURE's notify bullet stops claiming a pager CONFIG change needs a dispatcher restart: `notify_cmd` edits apply at the product's next shift, and only pager CODE waits for a restart
+    winner: A1
+    ship: pending (not yet decided)
   iter-573
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- one `## Patterns` head scan: `learnings_digest` and `learnings_view` both read `learnings_head_region(text)`, deleting the last two hand-copies of the head rule
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- test CLI spawns go through `python -m foundry` (pyc-cached), via one `tests/_shared.py` argv helper
     - Candidate B3 -- post-release skips its fresh-clone suite re-run when a MACHINE-written preship record says VERIFIED at the identical pushed sha (default-off flag)
     winner: B2
-    ship: pending (not yet decided)
+    ship: PUSHED dbe4654
   iter-572
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- the `live-lag` WARN names the drain command it already knows: "restart the dispatcher" becomes "drain it: `kill -USR1 84199` (exits at the shift boundary), then `./launch.sh`"
@@ -3030,4 +3040,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-304 scouted iterations
+305 scouted iterations

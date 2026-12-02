@@ -24,7 +24,7 @@ import ast
 import pathlib
 import re
 import sys
-from typing import Sequence
+from typing import Callable, Sequence
 
 # The repo's foundry.py, resolved from THIS file's location (tests/ -> repo root),
 # never from the cwd, so a caller spawning from a tmp_path cwd still hits the real CLI.
@@ -116,3 +116,61 @@ def _foundry_argv(*args: str) -> list[str]:
     `[sys.executable, <repo>/foundry.py, *args]`.
     """
     return [sys.executable, "-c", _FOUNDRY_CHILD, _FOUNDRY_SCRIPT, *args]
+
+
+def _first_token(out: object) -> str | None:
+    """First whitespace-separated token of a git stdout, or None for anything else."""
+    if not isinstance(out, str):
+        return None
+    parts = out.split()
+    return parts[0] if parts else None
+
+
+def _carries_row(blob: object, row: str) -> bool:
+    """True iff *blob* is text with a line that STARTS with *row* (a ledger row, not prose)."""
+    return isinstance(blob, str) and any(ln.startswith(row) for ln in blob.splitlines())
+
+
+def _ledger_row_commits(
+    git: Callable[..., object], row: str, path: str = "PLATFORM_ROADMAP.md"
+) -> tuple[str, str] | None:
+    """(introduced_sha, baseline_sha) for ledger *row* in *path*, or None to say "walk".
+
+    WHY: test_iter365/447 asked "which commit introduced row N, and which file-commit
+    precedes it" by running `git show` on EVERY commit touching the index, newest-first,
+    back to the row -- 101-137 spawns per call, one more every iteration, repeated in
+    every xdist worker and every fresh-clone verify (iter 574 scout: 2,418 git spawns
+    over test_iter365/447/570). One `git log -S` pickaxe names the candidate in a single
+    call, and five more (at most 6 in all) prove it is the walk's answer: the NEWEST hit
+    carries the row at line start, its file-parent does not, and the newest commit
+    touching *path* still does. Together these mean the hit opens the leading run of
+    row-carrying commits from HEAD -- exactly what the walk returns. Any failed check
+    (a mid-line mention, an archived-then-re-added row, a scripted history, no git)
+    returns None and the caller runs its unchanged walk, so the fast path can only be
+    skipped, never wrong. Pure over *git* (same contract as the modules' `_git(*args)
+    -> str | None`); it never raises, whatever *git* returns or raises.
+    """
+    try:
+        hit = _first_token(git("log", "--format=%H", "-S" + row, "--", path))
+        if hit is None or not _carries_row(git("show", "%s:%s" % (hit, path)), row):
+            return None
+        parent = _first_token(git("log", "-1", "--format=%H", hit + "^", "--", path))
+        if parent is None or parent == hit:
+            return None
+        base_blob = git("show", "%s:%s" % (parent, path))
+        if not isinstance(base_blob, str) or _carries_row(base_blob, row):
+            return None
+        newest = _first_token(git("log", "-1", "--format=%H", "--", path))
+        if newest is None:
+            return None
+        if newest != hit and not _carries_row(git("show", "%s:%s" % (newest, path)), row):
+            return None
+        return hit, parent
+    except Exception:  # noqa: BLE001 -- contract: a broken seam means "walk", never a crash
+        return None
+
+
+# Public name for the history helper. Bound as an alias rather than a public `def`
+# because test_iter417 b1 / test_iter573 EB1 pin this module's public `def`s to exactly
+# `split_source_lines` and `source_segment`.
+ledger_row_commits = _ledger_row_commits
