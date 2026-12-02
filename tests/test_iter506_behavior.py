@@ -27,6 +27,7 @@ import pytest
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT))
 import foundry  # noqa: E402
+from _shared import _foundry_argv  # noqa: E402
 
 TYPO = {"auth_resum_max": 3}
 
@@ -73,7 +74,7 @@ def _setup(tmp_path: pathlib.Path, overlay=None, overlay_text=None, tracked_text
 
 
 def _cli(*args):
-    proc = subprocess.run([sys.executable, str(_ROOT / "foundry.py"), *args],
+    proc = subprocess.run(_foundry_argv(*args),
                           capture_output=True, text=True, timeout=120)
     return proc.returncode, proc.stdout, proc.stderr
 

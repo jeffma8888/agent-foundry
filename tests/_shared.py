@@ -23,7 +23,22 @@ from __future__ import annotations
 import ast
 import pathlib
 import re
+import sys
 from typing import Sequence
+
+# The repo's foundry.py, resolved from THIS file's location (tests/ -> repo root),
+# never from the cwd, so a caller spawning from a tmp_path cwd still hits the real CLI.
+_FOUNDRY_SCRIPT = str(pathlib.Path(__file__).resolve().parent.parent / "foundry.py")
+
+# Child code for `_foundry_argv`: make the child look exactly like a script run
+# (`sys.argv[0]` = the script path, so argparse's `prog` stays `foundry.py`;
+# `sys.path[0]` = the repo root, so a decoy `foundry.py` in the cwd cannot shadow
+# the real module), then import the module and hand the remaining argv to `main`.
+_FOUNDRY_CHILD = (
+    "import sys, os; sys.argv[0] = sys.argv.pop(1); "
+    "sys.path[0] = os.path.dirname(sys.argv[0]); "
+    "import foundry; sys.exit(foundry.main(sys.argv[1:]))"
+)
 
 # Copied verbatim from `ast._line_pattern` rather than imported: a private stdlib
 # name may move between minor versions, and the whole point of this module is to
@@ -86,3 +101,18 @@ def _snapshot_tree(root: str | pathlib.Path) -> dict[str, bytes]:
         str(p.relative_to(root)): p.read_bytes()
         for p in root.rglob("*") if p.is_file()
     }
+
+
+def _foundry_argv(*args: str) -> list[str]:
+    """argv that runs the foundry CLI with *args* through `import foundry`.
+
+    WHY: a script run as `__main__` gets no `__pycache__`, so every
+    `python foundry.py VERB` spawn recompiles the whole 33k-line module (iter 573
+    measurement: 0.19-0.30 s per spawn as a script vs 0.12-0.14 s through the
+    pyc-cached import; ~180 such spawns per suite run, ~6 suite runs per
+    iteration). Importing instead reuses the cached bytecode while the child's
+    `sys.argv[0]` and `sys.path[0]` mirror the script form, so returncode, stdout
+    and stderr (argparse usage text included) are byte-identical to
+    `[sys.executable, <repo>/foundry.py, *args]`.
+    """
+    return [sys.executable, "-c", _FOUNDRY_CHILD, _FOUNDRY_SCRIPT, *args]

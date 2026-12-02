@@ -1452,6 +1452,22 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # `newest_ness_pin_sites` over that file is `()` at HEAD AND in
                 # the worktree.
                 "tests/test_iter570_behavior.py",
+                # iter 573: SPEED-ONLY spawn swap (the iter-458 precedent). New
+                # private `_shared._foundry_argv(*args)` runs the CLI through the
+                # pyc-cached `import foundry` instead of `python foundry.py`, and
+                # the single CLI spawn site of each module below builds its argv
+                # with it (one spawn line + one `from _shared import` line). No
+                # assertion literal is touched. `newest_ness_pin_sites` over EACH
+                # file is `()` at HEAD AND in the worktree. `tests/_shared.py`,
+                # test_iter431 and test_iter504 already hold rows above (a set
+                # literal row may appear only ONCE: test_iter375 counts elts), so
+                # only the five new paths are listed here.
+                "tests/test_iter432_behavior.py",
+                "tests/test_iter490_behavior.py",
+                "tests/test_iter498_behavior.py",
+                "tests/test_iter499_behavior.py",
+                "tests/test_iter505_behavior.py",
+                "tests/test_iter506_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the

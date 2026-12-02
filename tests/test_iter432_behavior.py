@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 import pytest
+from _shared import _foundry_argv  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -69,8 +70,8 @@ def test_b4_shlex_split_setup_cmd():
 # EB5: lint-config exits 0 with 0 errors (warnings acceptable)
 def test_b5_lint_config_zero_errors():
     r = subprocess.run(
-        [sys.executable, "foundry.py", "lint-config",
-         "--config", str(_CONFIG_PATH)],
+        _foundry_argv("lint-config",
+                      "--config", str(_CONFIG_PATH)),
         cwd=str(_ROOT), capture_output=True, text=True, timeout=30,
     )
     assert r.returncode == 0, (

@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-573
+    lenses: simplification-and-deletion, performance-and-throughput
+    - Candidate A1 -- one `## Patterns` head scan: `learnings_digest` and `learnings_view` both read `learnings_head_region(text)`, deleting the last two hand-copies of the head rule
+    - Candidate A2 -- item (q) next bite: the three scanner Company* roll-ups share ONE `files_scanned`, `total_parse_errors` and `n_flagged`
+    - Candidate A3 -- delete the `RESTART_NEEDED.md` flag family that no production path has called since iter 141
+    - Candidate B1 -- the `live_smoke_result` fixture shares ONE fleet scan between the human and JSON runs of each `company-*` verb
+    - Candidate B2 -- test CLI spawns go through `python -m foundry` (pyc-cached), via one `tests/_shared.py` argv helper
+    - Candidate B3 -- post-release skips its fresh-clone suite re-run when a MACHINE-written preship record says VERIFIED at the identical pushed sha (default-off flag)
+    winner: B2
+    ship: pending (not yet decided)
   iter-572
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- the `live-lag` WARN names the drain command it already knows: "restart the dispatcher" becomes "drain it: `kill -USR1 84199` (exits at the shift boundary), then `./launch.sh`"
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `learnings_view` drops its private 15-line head scan and reads `learnings_head_region(text)`, so the `## Patterns` head rule has one reporting copy instead of two
     - Candidate B3 -- one `notify_cmd` spawn: `_notify_human_hold` becomes a thin fail-open wrapper over `_notify_test_fire(cfg, kind, detail)`, so the pager and its dry-fire cannot drift in env, timeout or shell mode
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 43d27da
   iter-571
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `foundry single-brain` stops counting a running agent stage as a second brain: the token after the interpreter's options must BE the script `dispatcher.py`, so `-m foundry_engine -- <prompt mentioning dispatcher.py>` no longer matches
@@ -3020,4 +3030,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-303 scouted iterations
+304 scouted iterations

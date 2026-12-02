@@ -22,6 +22,7 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 import foundry  # noqa: E402
 import dispatcher  # noqa: E402,F401  (import-safety probe)
+from _shared import _foundry_argv  # noqa: E402
 
 OVERLAY = "config" + ".local.json"
 TRACKED_CFG = REPO / "products" / "_platform" / "config.json"
@@ -69,8 +70,8 @@ def _raise(p: pathlib.Path):
 
 def _lint(cfg: pathlib.Path, *extra):
     return subprocess.run(
-        [sys.executable, str(REPO / "foundry.py"), "lint-config",
-         "--config", str(cfg), *extra],
+        _foundry_argv("lint-config",
+                      "--config", str(cfg), *extra),
         capture_output=True, text=True, timeout=60)
 
 

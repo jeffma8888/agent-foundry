@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 import pytest
+from _shared import _foundry_argv  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -70,7 +71,7 @@ def test_b1b2_non_repo_fields_preserved(product, path):
 @pytest.mark.parametrize("product,path", _CONFIGS, ids=[c[0] for c in _CONFIGS])
 def test_b3b4_lint_config_passes(product, path):
     r = subprocess.run(
-        [sys.executable, "foundry.py", "lint-config", "--config", str(path)],
+        _foundry_argv("lint-config", "--config", str(path)),
         cwd=str(_ROOT), capture_output=True, text=True, timeout=30,
     )
     assert r.returncode == 0, (
