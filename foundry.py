@@ -27469,48 +27469,11 @@ def drift_prompt_block(cfg: "ProductConfig") -> str:
 def build_prompt(cfg: ProductConfig, iteration: int, stage: str,
                  role_file: str, out_file: pathlib.Path,
                  it_dir: pathlib.Path, extra: str) -> str:
-    # Inline the bounded learnings digest so EVERY fresh stage agent reads the
-    # pinned `## Patterns` head + the newest lessons directly, instead of
-    # slurping the unbounded LEARNINGS.md off disk (roadmap item 2, bite 2/2).
-    # Read defensively: a missing/unreadable file must never crash the pipeline
-    # on a product that has recorded nothing yet -> empty text -> placeholder
-    # digest. `PROMPT_LEARNINGS_RECENT` / `learnings_digest` are referenced as
-    # module globals so `monkeypatch.setattr(foundry, ...)` bites at call time.
-    lp = pathlib.Path(cfg.learnings)
-    try:
-        text = lp.read_text() if lp.exists() else ""
-    except OSError:
-        text = ""
-    # `PROMPT_LEARNINGS_BUDGET_CHARS` / `PROMPT_LEARNINGS_LESSON_CHARS` bound the
-    # digest by CHARACTERS (not just lesson count), so the per-prompt cost cannot
-    # grow without limit as roles write longer lessons; read as module globals so
-    # a `monkeypatch.setattr(foundry, ...)` bites at call time.
-    # `PROMPT_LEARNINGS_HEAD_*` bound the pinned `## Patterns` head the same way:
-    # it is 63% of the digest and the only region with an unbounded writer, so
-    # leaving it exempt made the "bounded digest" claim false on the hot path.
-    # Read as module globals so `monkeypatch.setattr(foundry, ...)` bites here.
-    # `role_tags` / `PROMPT_LEARNINGS_ROLE_RESERVE` give this stage's OWN role the
-    # oldest few of those slots (iter 232), so the freshest signal a seat reads is
-    # not crowded out by whichever OTHER seats happened to write last. It is
-    # COUNT-PRESERVING and pays nothing when the log holds no older on-role
-    # lesson. `stage_role_tags` is called by BARE NAME and the reserve is read as
-    # a module global, so `monkeypatch.setattr(foundry, ...)` bites on either.
-    # OPERATOR 2026-11-28 pin (tester isolation): a tester stage must not read
-    # this iteration's ENG/REV/FIX/FINAL lessons -- a private channel around
-    # pm.md. Filtering BEFORE the digest keeps its count; every other stage stays
-    # byte-identical. Both names are bare module globals so monkeypatch bites.
-    if stage in TESTER_ISOLATED_STAGES:
-        text = drop_current_iteration_lessons(text, iteration)
-    digest = learnings_digest(
-        text,
-        recent=PROMPT_LEARNINGS_RECENT,
-        max_chars=PROMPT_LEARNINGS_BUDGET_CHARS,
-        lesson_chars=PROMPT_LEARNINGS_LESSON_CHARS,
-        head_bullet_chars=PROMPT_LEARNINGS_HEAD_BULLET_CHARS,
-        head_chars=PROMPT_LEARNINGS_HEAD_BUDGET_CHARS,
-        role_tags=stage_role_tags(stage),
-        role_reserve=PROMPT_LEARNINGS_ROLE_RESERVE,
-    )
+    # The bounded learnings digest every fresh stage agent reads, from the ONE
+    # function `foundry prompt` also reports (iter 572), so the operator verb can
+    # never drift from what a stage really consumed. Called by BARE name so
+    # `monkeypatch.setattr(foundry, "prompt_learnings_digest", ...)` bites.
+    digest = prompt_learnings_digest(cfg, stage, iteration)
     # PM-stage repetition brake (discovery bite 3b): pm_novelty_block injects
     # the RUT/VARIED verdict + a shape-break directive into the PM lead's
     # prompt so the iter-105 novelty-check actually engages the PM decision.
@@ -28461,15 +28424,12 @@ def run_continuous(cfg: ProductConfig) -> int:
 # product has already paid for three times (the head budget, the doctor WARN,
 # verbatim-when-it-fits), each verifiable only by hand in a REPL.
 #
-# DELIBERATE DUPLICATION: `prompt_learnings_digest` recomputes the digest that
-# `build_prompt` computes inline, rather than refactoring `build_prompt` to share
-# one seam. `build_prompt` runs on EVERY stage of EVERY team, so a typo there
-# fails the whole fleet at once; the single-source wiring is the PRE-DECLARED
-# bite 2. What keeps the duplicate honest is that the drift is DECIDABLE: the
-# helper's output must appear VERBATIM inside `build_prompt`'s return (the
-# two-sided suite guard), so any divergence turns the suite RED and names it.
+# ONE DIGEST SOURCE (iter 572): `build_prompt` obtains its digest from
+# `prompt_learnings_digest`, the same function this verb reports, so the digest
+# it measures is the digest the stage consumed, not a reconstruction of it.
 #
-# OFF THE CONTROL PATH: nothing here is called by `run_stage`, `run_iteration`,
+# OFF THE CONTROL PATH: apart from `prompt_learnings_digest` (which
+# `build_prompt` calls), nothing here is called by `run_stage`, `run_iteration`,
 # `run_continuous`, `build_prompt` or `dispatcher.py`. It never creates the
 # `iter-NN` state dir it renders for and writes no file, so asking for an
 # iteration that has not run yet cannot manufacture state.
@@ -28514,15 +28474,25 @@ def prompt_stage_args(stage: object) -> tuple[str, str] | None:
     return table.get(stage)
 
 
-def prompt_learnings_digest(cfg: ProductConfig) -> str:
-    """The learnings digest `build_prompt` inlines -- under the PROMPT budgets.
+def prompt_learnings_digest(cfg: ProductConfig, stage: str | None = None,
+                            iteration: int | None = None) -> str:
+    """The learnings digest a stage prompt carries -- the ONE source of it.
+
+    `build_prompt` calls this for every stage and `foundry prompt` reports it, so
+    the two cannot drift apart (they did: iter 232's role reserve and the tester
+    isolation filter reached only the inline copy this replaced).
 
     Reads `cfg.learnings` DEFENSIVELY: missing, a directory, or unreadable all
     yield exactly the digest of empty text (its stable `## Patterns` placeholder)
-    and raise nothing, so the verb works on a product that has recorded nothing.
-    Applies `learnings_digest` (bare name -> monkeypatchable) under all five
-    `PROMPT_LEARNINGS_*` module globals, each read at CALL time so patching any
-    ONE of them changes the returned string.
+    and raise nothing, so a product that has recorded nothing never crashes the
+    pipeline. For a stage in `TESTER_ISOLATED_STAGES` the current iteration's
+    lessons are dropped BEFORE digesting (OPERATOR 2026-11-28: no private channel
+    around pm.md), and `stage_role_tags(stage)` gives the seat's own role the
+    `PROMPT_LEARNINGS_ROLE_RESERVE` oldest recent slots (iter 232). With no
+    stage, `role_tags` is `()` and no filter runs. `learnings_digest`,
+    `stage_role_tags`, `drop_current_iteration_lessons` and every
+    `PROMPT_LEARNINGS_*` budget are read as module globals at CALL time, so
+    `monkeypatch.setattr(foundry, ...)` bites on any one of them.
 
     This is precisely what `foundry learnings` cannot report: it calls the same
     core WITHOUT the budgets, so it prints a longer string and hides the
@@ -28533,8 +28503,10 @@ def prompt_learnings_digest(cfg: ProductConfig) -> str:
         text = path.read_text()
     except OSError:
         # Missing file, a directory, or a permission error are indistinguishable
-        # for this purpose: none of them is a reason to crash a read-only report.
+        # for this purpose: none of them is a reason to crash a prompt build.
         text = ""
+    if stage in TESTER_ISOLATED_STAGES:
+        text = drop_current_iteration_lessons(text, iteration)
     return learnings_digest(
         text,
         recent=PROMPT_LEARNINGS_RECENT,
@@ -28542,6 +28514,8 @@ def prompt_learnings_digest(cfg: ProductConfig) -> str:
         lesson_chars=PROMPT_LEARNINGS_LESSON_CHARS,
         head_bullet_chars=PROMPT_LEARNINGS_HEAD_BULLET_CHARS,
         head_chars=PROMPT_LEARNINGS_HEAD_BUDGET_CHARS,
+        role_tags=stage_role_tags(stage) if stage is not None else (),
+        role_reserve=PROMPT_LEARNINGS_ROLE_RESERVE,
     )
 
 
@@ -28595,8 +28569,8 @@ class PromptMetrics:
     `total_chars` the whole prompt; `digest_chars` the learnings digest inside
     it; `digest_share_pct` the FLOOR of that share, because the digest dominating
     the prompt is the finding that motivated the verb; `digest_embedded` whether
-    the separately-computed digest really appears in the prompt (the drift signal
-    for the duplication documented above); `digest_truncations` how many lessons
+    the digest really appears in the prompt (True whenever `build_prompt` used
+    `prompt_learnings_digest` unpatched); `digest_truncations` how many lessons
     the stage silently receives CUT; `retry_chars` the size of the attempt-2+
     escalation block that appears in no other artifact.
     """
@@ -28684,10 +28658,9 @@ def prompt_cli(cfg: ProductConfig, stage: str, iteration: int | None = None,
     effective = attempt if isinstance(attempt, int) and attempt >= 1 else 1
     _it_dir, out_file = _prompt_paths(cfg, number, out_name)
     rendered = render_stage_prompt(cfg, number, stage, attempt=effective) or ""
-    # Recompute the two components SEPARATELY from the rendered text so the
-    # metrics can DISAGREE with it: that is the drift signal (`digest_embedded`),
-    # and slicing them back out of the prompt would make the check circular.
-    digest = prompt_learnings_digest(cfg)
+    # Compute the two components from their own functions rather than slicing
+    # them out of the rendered text, so `digest_embedded` stays a real check.
+    digest = prompt_learnings_digest(cfg, stage, number)
     retry = retry_directive(effective, stage, out_file)
     metrics = prompt_metrics(rendered, digest, retry)
     if as_json:

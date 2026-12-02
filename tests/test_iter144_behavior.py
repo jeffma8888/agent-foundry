@@ -668,7 +668,12 @@ def test_b16_control_path_functions_and_dispatcher_never_reference_the_new_symbo
         "census below would prove nothing"
     )
     for name in frozen:
-        hits = sorted(s for s in NEW_SYMBOLS if s in segs[name])
+        # iter 572 landed the pre-declared bite 2: `build_prompt` now obtains its
+        # digest from `prompt_learnings_digest` (one source, no drift), so that
+        # ONE symbol is legitimately on the control path for `build_prompt` only.
+        allowed = {"prompt_learnings_digest"} if name == "build_prompt" else set()
+        hits = sorted(s for s in NEW_SYMBOLS
+                      if s not in allowed and s in segs[name])
         assert not hits, "%s references the new symbols %r -- it is ON the control path" % (name, hits)
     disp_src = pathlib.Path(dispatcher.__file__).resolve().read_text(encoding="utf-8")
     assert "def main" in disp_src, "dispatcher source did not load -- census vacuous"

@@ -400,6 +400,7 @@ in the archive.
 - iter 569 -- DX: `company-changelog --since Nd|YYYY-MM-DD` scopes the fleet roll-up to a date window.
 - iter 570 -- tests: test_iter447 EB3/EB4 pin the index as 447 shipped it (hidden 45819 cap gone).
 - iter 571 -- hardening: `single-brain` counts only an interpreter whose SCRIPT is dispatcher.py.
+- iter 572 -- simplify: `build_prompt` + `foundry prompt` share ONE digest fn; `digest_embedded` true.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

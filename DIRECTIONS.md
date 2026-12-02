@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-572
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- the `live-lag` WARN names the drain command it already knows: "restart the dispatcher" becomes "drain it: `kill -USR1 84199` (exits at the shift boundary), then `./launch.sh`"
+    - Candidate A2 -- the launch gate shows the config lint: `preflight` (which `launch.sh` runs) prints an ADVISORY `config:` row from `lint_config` / the company roll-up, naming each warning field, with GO/NO-GO unchanged
+    - Candidate A3 -- the speed-story flag consults the `- load_avg:` line that post-release already writes and nothing reads: a borderline-slow suite measured under heavy contention no longer raises `SPEED_STORY_NEEDED.md`
+    - Candidate B1 -- delete `build_prompt`'s inline digest copy: the stage prompt and `foundry prompt` share ONE `prompt_learnings_digest(cfg, stage, iteration)`, which ends a drift that makes `digest_embedded` report False on all 5 stages today
+    - Candidate B2 -- `learnings_view` drops its private 15-line head scan and reads `learnings_head_region(text)`, so the `## Patterns` head rule has one reporting copy instead of two
+    - Candidate B3 -- one `notify_cmd` spawn: `_notify_human_hold` becomes a thin fail-open wrapper over `_notify_test_fire(cfg, kind, detail)`, so the pager and its dry-fire cannot drift in env, timeout or shell mode
+    winner: B1
+    ship: pending (not yet decided)
   iter-571
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `foundry single-brain` stops counting a running agent stage as a second brain: the token after the interpreter's options must BE the script `dispatcher.py`, so `-m foundry_engine -- <prompt mentioning dispatcher.py>` no longer matches
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `history` labels a PUSHED + `POSTRELEASE: INCOMPLETE` ship `shipped/incomplete`, so the 562 token reaches the ledger and `--json` rows that scouts and scripts read
     - Candidate B3 -- `foundry timing` rows (text and `--json`) carry each ship's recorded load per core, so "is verify-time trending up?" can tell a slow suite from a busy machine
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED a9a8909
   iter-570
     lenses: new-capability, hardening/DX
     - Candidate A1 -- the loop pages `notify_cmd` (`FOUNDRY_HOLD_KIND=dead-streak`) on a product's 3rd consecutive iteration that ends with no gate verdict, whatever the failure kind
@@ -3010,4 +3020,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-302 scouted iterations
+303 scouted iterations

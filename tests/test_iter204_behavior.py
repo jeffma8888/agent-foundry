@@ -1416,6 +1416,11 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # current-iteration ROLE lesson. Intent unchanged. No newest-ness
                 # pin touched: `newest_ness_pin_sites` over that file is `()` at
                 # HEAD AND in the worktree.
+                # iter 572 ALSO edits it: FORCED re-pin. b16's control-path census
+                # lets `build_prompt` reference `prompt_learnings_digest` (the
+                # pre-declared single-source bite 2) and still bans every other
+                # new symbol. `newest_ness_pin_sites` over that file is `()` at
+                # HEAD AND in the worktree.
                 "tests/test_iter144_behavior.py",
                 # iter 561: FORCED re-pin (OPERATOR 2026-11-28c). The pinned-globals
                 # test's `TESTER_ISOLATED_STAGES` literal gains `tester-retry2`, now that
