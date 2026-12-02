@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-575
+    lenses: narrative-and-docs, new-capability
+    - Candidate A1 -- `single-brain` / `preflight` `--pattern` help and README #13/#15 say the matcher compares the interpreter's script BASENAME exactly, not a "process-command pattern"
+    - Candidate A2 -- ARCHITECTURE's durable-memory bullet stops claiming "`build_prompt` -- and ONLY `build_prompt` -- bounds the digest": since 572 the bounded digest lives in `prompt_learnings_digest`, which `foundry prompt` also reports, and it drops the current iteration's lessons for tester stages
+    - Candidate A3 -- iter 574's two shipped false statements are corrected: the archive bullet's "4 git calls" becomes the measured 6, and `ledger_row_commits`'s docstring "skipped, never wrong" is scoped to the append-only ledger it relies on
+    - Candidate B1 -- `foundry backout --config P --iter N [--json]`: a read-only forecast of whether a shipped iteration's CODE can be backed out cleanly on HEAD, with the conflicting files named
+    - Candidate B2 -- `new-product` infers `setup_cmd` and `test_cmd` from the repo's manifests, so pointing the foundry at a Node repo stops scaffolding a config whose every clone-verification fails
+    - Candidate B3 -- `foundry review-queue --config P [--json]`: for a review-only product (`push_enabled: false`, the scaffold default), list the gate-approved iterations committed locally but not yet on `origin/<branch>`, with each one's gate and post-release verdict and the one `git push` that publishes them
+    winner: A1
+    ship: pending (not yet decided)
   iter-574
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- test_iter365/447 resolve "which commit added ledger row N" with ONE `git log -S` pickaxe instead of a `git show` per commit
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- SPEED_STORY_NEEDED.md and ARCHITECTURE item 7 stop reporting a suite time with no load context: the flag carries the `- load_avg:` that post-release already measured, and ARCHITECTURE names every `postrelease.md` body key
     - Candidate B3 -- ARCHITECTURE's notify bullet stops claiming a pager CONFIG change needs a dispatcher restart: `notify_cmd` edits apply at the product's next shift, and only pager CODE waits for a restart
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 98e53d7
   iter-573
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- one `## Patterns` head scan: `learnings_digest` and `learnings_view` both read `learnings_head_region(text)`, deleting the last two hand-copies of the head rule
@@ -3040,4 +3050,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-305 scouted iterations
+306 scouted iterations

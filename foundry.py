@@ -1547,7 +1547,8 @@ def dispatcher_proc_match(command: str, *, pattern: str = "dispatcher.py") -> bo
 
     PURE and TOTAL: no I/O, and it returns a `bool` for any `str` input (empty,
     whitespace-only, non-ASCII, or very long) rather than raising, so no caller
-    needs a guard around it.
+    needs a guard around it. The CLI-side guard against a `pattern` this can never
+    match (a path, glob, empty or whitespace value) is `brain_pattern_error`.
     """
     tokens = command.split()
     if not tokens or not _PY_INTERPRETER_RE.fullmatch(tokens[0].rsplit("/", 1)[-1]):
@@ -1563,6 +1564,52 @@ def dispatcher_proc_match(command: str, *, pattern: str = "dispatcher.py") -> bo
             continue  # a value-less option such as -u, -B, -uB
         return tok.rsplit("/", 1)[-1] == pattern
     return False  # options only: a bare interpreter is not a brain
+
+
+# Characters that make `--pattern` a glob: `dispatcher_proc_match` compares by exact
+# string equality, so a glob is matched literally and never hits a real script.
+_BRAIN_PATTERN_GLOB_CHARS = frozenset("*?[")
+
+
+def brain_pattern_error(pattern: str) -> str | None:
+    """Return why `pattern` can never match a brain, or None when it is a usable basename.
+
+    WHY this exists: `dispatcher_proc_match` compares the interpreter's script
+    `/`-basename EXACTLY against `pattern`, so a path (`/x/dispatcher.py`), a glob
+    (`*dispatcher*`), an empty value or one carrying whitespace can NEVER match --
+    and a scan that can never match reports SAFE / GO while a brain IS running, so
+    the single-brain invariant would fail OPEN for an operator who typed a
+    reasonable-looking value. Rejecting those shapes up front turns that silent
+    fail-open into a usage error (exit 2, which launch.sh already reads fail-SHUT).
+
+    Every accepted value is one the matcher CAN match (`python3 /a/b/<pattern>`),
+    so this never rejects a value that works today. PURE and TOTAL: no I/O, and it
+    returns for any `str` input rather than raising.
+    """
+    if not pattern.strip():
+        return "must be a non-empty script basename such as 'dispatcher.py'"
+    if any(ch.isspace() for ch in pattern):
+        return f"{pattern!r} contains whitespace; give the script basename only"
+    if "/" in pattern:
+        return (f"{pattern!r} is a path; give the exact script basename "
+                f"(e.g. {pattern.rsplit('/', 1)[-1] or 'dispatcher.py'!r})")
+    if any(ch in _BRAIN_PATTERN_GLOB_CHARS for ch in pattern):
+        return (f"{pattern!r} is a glob; the match is the exact script basename, "
+                "not a substring or glob")
+    return None
+
+
+def _brain_pattern_arg(value: str) -> str:
+    """argparse `type=` for `--pattern`: reject a value `brain_pattern_error` flags.
+
+    WHY a `type=` and not a check inside the CLI functions: argparse then reports it
+    as a usage error (exit 2, `--pattern` named on stderr) BEFORE any process scan,
+    and `single_brain_cli` / `preflight_cli` keep their programmatic behavior.
+    """
+    reason = brain_pattern_error(value)
+    if reason is not None:
+        raise argparse.ArgumentTypeError(reason)
+    return value
 
 
 def scan_process_rows() -> tuple[tuple[int, str], ...]:
@@ -31787,9 +31834,9 @@ def main(argv: list[str] | None = None) -> int:
     # dispatcher NEVER call it; it writes nothing. Exit 0 SAFE / 1 CONFLICT /
     # 2 UNKNOWN, so a wrapper can gate a launch on `[ $? -eq 0 ]`.
     sgl = sub.add_parser("single-brain")
-    sgl.add_argument("--pattern", default="dispatcher.py",
-                     help="process-command pattern to scan for "
-                          "(default 'dispatcher.py')")
+    sgl.add_argument("--pattern", default="dispatcher.py", type=_brain_pattern_arg,
+                     help="exact basename of the interpreter's script argument "
+                          "(default 'dispatcher.py'; not a path, substring or glob)")
     sgl.add_argument("--json", action="store_true",
                      help="emit the preflight verdict as one JSON document "
                           "(machine-readable) instead of the human report; "
@@ -32378,9 +32425,10 @@ def main(argv: list[str] | None = None) -> int:
     pfl = sub.add_parser("preflight")
     pfl.add_argument("--config", required=True,
                      help="path to product or dispatcher JSON config")
-    pfl.add_argument("--pattern", default="dispatcher.py",
-                     help="process-command pattern to scan for a running "
-                          "dispatcher (default 'dispatcher.py')")
+    pfl.add_argument("--pattern", default="dispatcher.py", type=_brain_pattern_arg,
+                     help="exact basename of a running dispatcher's script "
+                          "argument (default 'dispatcher.py'; not a path, "
+                          "substring or glob)")
     pfl.add_argument("--json", action="store_true",
                      help="emit the composite verdict as one JSON document "
                           "(machine-readable) instead of the human report; "
