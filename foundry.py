@@ -15877,6 +15877,62 @@ def history_cli(cfg: ProductConfig, limit: int | None = None,
     return _thin_gather_cli(gather_history, cfg, limit, as_json)
 
 
+# `\biteration N begins\b` -- the begin stamp `run_iteration` writes for each
+# iteration; the `\b` guards keep "reiteration 4 beginsx" from matching.
+_ITERATION_BEGINS_RE = re.compile(r"\biteration ([0-9]+) begins\b")
+
+
+def iterations_begun(records) -> set[int]:
+    """The iteration numbers whose "iteration N begins" stamp appears in any
+    record's `msg` (iter 581, `history --since`).
+
+    WHY the message and not `kind`: records older than the kind stamp carry
+    the begin text under another kind, so keying on `kind` would silently drop
+    old weeks. A missing or non-str `msg` is skipped. Pure and total: never
+    raises and never mutates the input."""
+    begun: set[int] = set()
+    for record in records:
+        msg = record.get("msg") if isinstance(record, dict) else None
+        if not isinstance(msg, str):
+            continue
+        for match in _ITERATION_BEGINS_RE.finditer(msg):
+            begun.add(int(match.group(1)))
+    return begun
+
+
+def gather_history_since(cfg: ProductConfig, limit: int | None = None,
+                         since: str | None = None) -> HistorySummary:
+    """`gather_history` cut to a calendar window (iter 581, `history --since`).
+
+    WHY keyed on the events log: the history ledger carries no timestamp, so an
+    iteration is "in the window" when its own begin event is stamped at or
+    after local midnight of `since`. A sibling seam because the signatures of
+    `gather_history` / `history_cli` are pinned by shipped tests, so the
+    default path stays byte-identical. Order: the window FIRST, then the
+    positive-int `limit` most-recent-N tail. A `None` `since` applies no
+    window. Every seam is called by BARE name so a monkeypatch bites. Writes
+    nothing."""
+    records = list(gather_history(cfg).records)
+    if since is not None:
+        begun = iterations_begun(filter_events_since(
+            gather_events(cfg).records, events_window_start(since)))
+        records = [r for r in records if r.iteration in begun]
+    if isinstance(limit, int) and limit > 0:
+        records = records[-limit:]
+    return summarize_history(product=cfg.name, records=records)
+
+
+def history_since_cli(cfg: ProductConfig, limit: int | None = None,
+                      as_json: bool = False, since: str | None = None) -> int:
+    """`foundry history --since`: `history_cli`'s printer over the
+    `gather_history_since` seam (iter 581). Same human / `--json` output shape
+    and the same 0/2 exit code; writes nothing. A separate function because
+    `history_cli`'s signature is pinned by shipped tests."""
+    summary = gather_history_since(cfg, limit, since)
+    print(json.dumps(summary.to_dict(), indent=2) if as_json else summary.render())
+    return summary.exit_code
+
+
 # --------------------------------------------------------------------------- #
 # Repetition brake (`novelty-check`) -- discovery bite 3
 # (docs/DISCOVERY_LOOP_PLAN.md section 5).
@@ -32181,6 +32237,10 @@ def main(argv: list[str] | None = None) -> int:
     his.add_argument("--json", action="store_true",
                      help="emit the ledger as one JSON document (machine-readable) "
                           "instead of the human report; same 0/2 exit code, honours --limit")
+    his.add_argument("--since", type=parse_since, default=None,
+                     help="keep only iterations whose 'iteration N begins' event is "
+                          "stamped at/after local midnight of Nd days ago or of a "
+                          "YYYY-MM-DD date; applied before --limit, combines with --json")
     # `novelty-check` is the read-only REPETITION BRAKE (discovery bite 3):
     # it derives a RUT / VARIED verdict from the branch's recent commit
     # subjects + the newest roadmap entries, an objective signal the loop is
@@ -33265,6 +33325,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "status":
         return status_cli(cfg, as_json=args.json)
     if args.cmd == "history":
+        if args.since is not None:
+            # Opt-in window routes to the SIBLING printer so the pinned
+            # `history_cli` default path stays byte-untouched.
+            return history_since_cli(cfg, limit=args.limit, as_json=args.json,
+                                     since=args.since)
         return history_cli(cfg, limit=args.limit, as_json=args.json)
     if args.cmd == "novelty-check":
         return novelty_check_cli(cfg, limit=args.limit, as_json=args.json)

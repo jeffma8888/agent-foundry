@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-581
+    lenses: narrative-and-docs, new-capability
+    - Candidate A1 -- foundry.py's section-banner comments stop calling run-path code DORMANT: iter 514's closure brake extends from docstrings to the `# ----` banner above each def
+    - Candidate A2 -- the role cards stop disagreeing about the per-stage cap: six WRITE-EARLY paragraphs say "~600s", final.md says "STAGE_TIMEOUT (1800 s)", and a check ties each card's figure to a named constant
+    - Candidate A3 -- ARCHITECTURE's durable-memory bullet stops saying "`build_prompt` -- and ONLY `build_prompt` -- bounds the digest": `prompt_learnings_digest` is the one bounded source that `build_prompt` and `foundry prompt` share
+    - Candidate B1 -- `history --since Nd|YYYY-MM-DD` (and `company-history --since`): the weekly OUTCOME scoreboard, with reverts, no-ships and BROKEN ships, windowed by each iteration's own "iteration N begins" event
+    - Candidate B2 -- `timing --cycle [--json]`: each iteration's begin-to-SHIPPED wall-clock (the cost of one shipped increment), with a median/max footer naming the slowest iteration
+    - Candidate B3 -- `changelog --markdown`: paste-ready release notes for a window (`## <product> -- since <date>` heading, then `- **feat** ... (iter N)` bullets grouped by prefix)
+    winner: B1
+    ship: pending (not yet decided)
   iter-580
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- the test-side foundry.py-parsing helpers call the shipped `foundry._oracle_parse` instead of `ast.parse`, starting with the top 10 by measured cost (514/208/165/537/201/220/530/541/325/556)
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- ARCHITECTURE's durable-memory bullet stops claiming "`build_prompt` -- and ONLY `build_prompt` -- bounds the digest by CHARACTERS"
     - Candidate B3 -- ARCHITECTURE's notify bullet stops claiming a pager CONFIG change needs a dispatcher restart: a `notify_cmd` edit applies at the product's next shift, and only pager CODE waits for a restart
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 70c88bf
   iter-579
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- delete the duplicate verb-count and final-card verb-tuple pins in test_iter497 b11, test_iter503 b13 and test_iter420 b11
@@ -3100,4 +3110,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-311 scouted iterations
+312 scouted iterations
