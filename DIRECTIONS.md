@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-576
+    lenses: new-capability, hardening/DX
+    - Candidate A1 -- `new-product` infers `setup_cmd` and `test_cmd` from the repo's manifest and writes `setup_cmd` explicitly, so a Node repo no longer gets `uv sync` / `uv run pytest`
+    - Candidate A2 -- `new-product` defaults `--branch` to the repo's actual branch (origin/HEAD, else the current branch), and reports a repo with no `origin` or no `origin/<branch>` instead of scaffolding a product that silently holds 60 minutes and never starts
+    - Candidate A3 -- `new-product --like P`: copy an existing product's fleet-policy fields (`dual_pm_scouts`, `auth_resume_max`, `notify_cmd`, `postrelease_enabled`) into the scaffold, and never its identity fields
+    - Candidate B1 -- `watchdog-arm` stops calling a cron entry `armed` when it runs `watchdog.py` through a bare interpreter that cannot import the watchdog's one runtime dependency
+    - Candidate B2 -- `events --kind K` / `company-events --kind K` that matches zero records names the kinds that ARE in the log, instead of reading like a healthy empty feed
+    - Candidate B3 -- `foundry prompt --stage pm_scout_a|pm_scout_b` previews the scout seats' real prompt, lens directive included
+    winner: B1
+    ship: pending (not yet decided)
   iter-575
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- `single-brain` / `preflight` `--pattern` help and README #13/#15 say the matcher compares the interpreter's script BASENAME exactly, not a "process-command pattern"
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `new-product` infers `setup_cmd` and `test_cmd` from the repo's manifests, so pointing the foundry at a Node repo stops scaffolding a config whose every clone-verification fails
     - Candidate B3 -- `foundry review-queue --config P [--json]`: for a review-only product (`push_enabled: false`, the scaffold default), list the gate-approved iterations committed locally but not yet on `origin/<branch>`, with each one's gate and post-release verdict and the one `git push` that publishes them
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 0c69339
   iter-574
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- test_iter365/447 resolve "which commit added ledger row N" with ONE `git log -S` pickaxe instead of a `git show` per commit
@@ -3050,4 +3060,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-306 scouted iterations
+307 scouted iterations

@@ -12449,6 +12449,16 @@ WATCHDOG_ARM_TOKEN = "watchdog.py"
 # SEVENTH drift line since iter 446.
 WATCHDOG_ARM_PREFIX = "watchdog-arm:"
 
+# Substrings that mark a matching schedule entry as running `watchdog.py` INSIDE
+# the uv project env, the only place its runtime dependency
+# `resilient_agent_loop` is importable: `/usr/bin/python3`, a homebrew python and
+# a cron-shaped `env -i` shell all die at import on it, every tick. Tested as a
+# case-sensitive substring of the whitespace-collapsed entry and read at CALL
+# time. Wrapper scripts or venv pythons under other names read as bare, which is
+# the accepted false-positive direction: a spurious advisory clause costs a
+# glance, a missed one leaves `armed` over a resurrection that can never happen.
+WATCHDOG_ARM_VENV_MARKERS: tuple[str, ...] = ("uv run", ".venv/")
+
 
 def watchdog_arm_line(listing: object) -> str:
     """Say whether a periodic-schedule listing ARMS the resurrection path (pure).
@@ -12490,11 +12500,20 @@ def watchdog_arm_line(listing: object) -> str:
     including a non-`str` (treated as an unread listing), `""`, whitespace only,
     CRLF line endings, tab-indented entries, one 10,000-character line, and a line
     shorter than the token itself.
+
+    A MATCH IS NOT A RUN (iter 576): `watchdog.py` imports `resilient_agent_loop`,
+    which only the uv project env provides, so an entry that invokes it through a
+    bare interpreter dies at import on every tick. `armed` stays the leading word
+    (the entry IS scheduled), but a counts-only clause names how many matching
+    entries carry none of `WATCHDOG_ARM_VENV_MARKERS`, so the gauge no longer
+    blesses a schedule that can never resurrect anything.
     """
     token = WATCHDOG_ARM_TOKEN  # read at CALL time -- see the constant
+    markers = WATCHDOG_ARM_VENV_MARKERS  # read at CALL time -- see the constant
     text = listing if isinstance(listing, str) else ""
     entries = 0
     matches = 0
+    bare = 0
     for raw in text.splitlines():
         stripped = raw.strip()
         if not stripped or stripped.startswith("#"):
@@ -12502,12 +12521,20 @@ def watchdog_arm_line(listing: object) -> str:
         entries += 1
         if isinstance(token, str) and token and token in stripped:
             matches += 1
+            collapsed = " ".join(stripped.split())
+            if not any(marker in collapsed for marker in markers):
+                bare += 1
     if not entries:
         return ("no-schedule -- 0 uncommented entry(s) in the listing, so nothing "
                 "periodic runs the resurrection probe on this box")
     if matches:
-        return (f"armed -- {matches} of {entries} uncommented entry(s) in the "
+        base = (f"armed -- {matches} of {entries} uncommented entry(s) in the "
                 f"listing run the resurrection probe")
+        if not bare:
+            return base
+        return (f"{base}; {bare} of them invoke(s) it without `uv run`, and a bare "
+                f"interpreter cannot import resilient_agent_loop -- schedule "
+                f"`uv run python watchdog.py` instead")
     return (f"NOT-ARMED -- 0 of {entries} uncommented entry(s) in the listing run "
             f"the resurrection probe; add a periodic entry invoking {token} so a "
             f"dead dispatcher is brought back without a human")
