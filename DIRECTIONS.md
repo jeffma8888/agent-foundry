@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-579
+    lenses: simplification-and-deletion, performance-and-throughput
+    - Candidate A1 -- delete the duplicate verb-count and final-card verb-tuple pins in test_iter497 b11, test_iter503 b13 and test_iter420 b11
+    - Candidate A2 -- delete 40 of the 41 AST-identical `subprocess.run([sys.executable, "-c", "import foundry, dispatcher"])` probe tests, keeping one canonical probe
+    - Candidate A3 -- `pm_gap_block` and `pm_practice_block` collapse onto one `_pm_feed_block(cfg, stage, gather_name, advise_name)`
+    - Candidate B1 -- one memoized foundry.py parse behind the five test-only AST oracles (`call_site_count`, `tester_disposition_tokens`, `notify_trigger_kinds`, `prompt_learnings_constants`, `infra_cooldown_owners`)
+    - Candidate B2 -- the suite's ~40 private foundry.py-parsing helpers share ONE `tests/_shared.py::foundry_module_ast()` (functools.cache), starting with the top 7 by count (514/165/208/201/537/220/325 = 49 parses)
+    - Candidate B3 -- the ~64 whole-tests/-tree re-parses per suite run (23,749 small-source parses, 91.7 CPU-s) find their top 3 callers and route them through the existing `TEST_TREE_CACHE` / `_guard_nodes` memo
+    winner: B1
+    ship: pending (not yet decided)
   iter-578
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- (OPERATOR pin 2026-12-02) guard the `record-check` sentences in roles/final.md and roles/pm.md duty 3 so only products whose suite enforces the lost-record brakes (today `_platform`) run it, locked by a test
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the "add one CLI verb" pin tax shrinks from 5 test edits to 2: delete the duplicate `== 70` verb-count literals in test_iter497 b11 and test_iter503 b13, and the duplicate final-card verb tuple in test_iter420 b11
     - Candidate B3 -- roadmap item (q) next bite: the four scan-family Company* roll-ups share ONE `files_scanned`, `total_findings` and `n_flagged`, and three share ONE `total_parse_errors`, via the `x = property(_fn)` shape that 207/530/556/566 already shipped
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED e64c34d
   iter-577
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `commit-check` tags its throwaway clone commit `(foundry iter N)`, so the git-history-keyed ledger brakes see the in-flight iteration as shipped, the way preship will
@@ -3080,4 +3090,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-309 scouted iterations
+310 scouted iterations

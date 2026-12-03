@@ -407,6 +407,7 @@ in the archive.
 - iter 576 -- hardening: `watchdog-arm` armed line counts entries run without `uv run`.
 - iter 577 -- DX: `record-check` runs both ledger brakes on the worktree + in-flight `--iter N`.
 - iter 578 -- cards: record-check step guarded to repos whose tests call `roadmap_ledger_gaps(`.
+- iter 579 -- speed: 5 test-only AST oracles share one size-gated 2-tree foundry.py parse memo.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

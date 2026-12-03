@@ -929,6 +929,49 @@ def _notify_kind_value(arg: ast.expr | None, bindings: dict[str, str]) -> str:
     return "?"
 
 
+# Shortest source text (in chars) the test-only AST oracles memoize. WHY a gate:
+# one parsed foundry.py tree measures ~30.5 MB, and the suite feeds these oracles
+# that 1.77 MB file ~150 times per run (~19% of suite CPU). Small synthetic test
+# sources are cheap to re-parse, and letting them into the memo would evict the
+# one tree worth keeping.
+ORACLE_PARSE_MEMO_MIN_CHARS = 262144
+
+# How many large parsed trees `_oracle_parse_cached` keeps at once. WHY 2: at
+# ~30 MB per tree an unbounded memo would pin every mutated copy a test builds,
+# in every xdist worker; two covers the real file plus one variant. Read at
+# DECORATION time, so a monkeypatch of this name does not resize the live cache.
+ORACLE_PARSE_MEMO_SIZE = 2
+
+
+@functools.lru_cache(maxsize=ORACLE_PARSE_MEMO_SIZE)
+def _oracle_parse_cached(source: str) -> ast.Module:
+    """The memoized core of `_oracle_parse`; call that wrapper, not this.
+
+    WHY separate: `lru_cache` keys on its argument, so only the wrapper's size gate
+    decides what enters the memo. `ast.parse` is looked up at CALL time, so a test
+    that monkeypatches it still sees every real parse. An exception propagates and
+    is never cached (`lru_cache` stores only returned values).
+    """
+    return ast.parse(source)
+
+
+def _oracle_parse(source: object) -> ast.Module:
+    """`ast.parse(source)`, shared across calls when `source` is a large `str`.
+
+    WHY: the test-only AST oracles each re-parsed the same 1.77 MB foundry.py on
+    every call. A `str` of at least `ORACLE_PARSE_MEMO_MIN_CHARS` chars goes
+    through the bounded memo; anything else is parsed fresh, exactly as before.
+    It never catches, so every caller's own try/except sees the same exception
+    type a bare `ast.parse` would raise.
+
+    READ-ONLY: a large source's tree is SHARED by every caller, so a caller must
+    never mutate the returned tree (or any node in it).
+    """
+    if isinstance(source, str) and len(source) >= ORACLE_PARSE_MEMO_MIN_CHARS:
+        return _oracle_parse_cached(source)
+    return ast.parse(source)
+
+
 def notify_trigger_kinds(source: str) -> list[str]:
     """Every kind the pager seam is called with in `source`, in source order.
 
@@ -941,7 +984,7 @@ def notify_trigger_kinds(source: str) -> list[str]:
     list out; no I/O. Dormant -- used only by tests.
     """
     seam = "_notify_human_hold"
-    tree = ast.parse(source)
+    tree = _oracle_parse(source)
     bindings = {target.id: node.value.value
                 for node in tree.body if isinstance(node, ast.Assign)
                 and isinstance(node.value, ast.Constant)
@@ -15076,7 +15119,7 @@ def call_site_count(source: str, *, symbol: str) -> int | None:
     to `None`.
     """
     try:
-        tree = ast.parse(str(source or ""))
+        tree = _oracle_parse(str(source or ""))
     except (SyntaxError, ValueError, RecursionError):
         return None
     wanted = str(symbol or "")
@@ -17898,7 +17941,7 @@ def prompt_learnings_constants(source_text: str) -> tuple[str, ...]:
         return ()
 
     try:
-        module = ast.parse(source_text)
+        module = _oracle_parse(source_text)
     except (SyntaxError, TypeError, ValueError):
         return ()
 
@@ -18000,7 +18043,7 @@ def tester_disposition_tokens(source_text: str) -> tuple[str, ...]:
         return ()
 
     try:
-        module = ast.parse(source_text)
+        module = _oracle_parse(source_text)
     except (SyntaxError, TypeError, ValueError, RecursionError):
         return ()
 
@@ -18749,7 +18792,7 @@ def infra_cooldown_owners(source_text: str) -> tuple[str, ...]:
     if not isinstance(source_text, str) or symbol not in source_text:
         return ()
     try:
-        module = ast.parse(source_text)
+        module = _oracle_parse(source_text)
     except (SyntaxError, ValueError, RecursionError):
         return ()
     owners: set[str] = set()
