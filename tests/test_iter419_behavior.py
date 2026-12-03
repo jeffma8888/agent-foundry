@@ -97,7 +97,7 @@ LEDGER_SUBSTRINGS = (
     "never put progress in the",
 )
 LAST_LINE = "Append lessons to the foundry learnings log as `- [FINAL iterNN] ...`."
-EXPECTED_VERBS = ("leak-check", "ledger-key", "preship", "staged-check")
+EXPECTED_VERBS = ("leak-check", "ledger-key", "preship", "record-check", "staged-check")  # +`record-check` (iter 577)
 
 
 # --------------------------------------------------------------------------

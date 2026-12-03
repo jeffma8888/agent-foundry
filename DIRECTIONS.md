@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-577
+    lenses: hardening/DX, integration-and-adoption
+    - Candidate A1 -- `commit-check` tags its throwaway clone commit `(foundry iter N)`, so the git-history-keyed ledger brakes see the in-flight iteration as shipped, the way preship will
+    - Candidate A2 -- foundry.py (and so dispatcher.py) refuses an interpreter older than its floor with one actionable line, instead of a `tomllib` traceback that launch.sh reports as "NO-GO -- a competing brain"
+    - Candidate A3 -- `watchdog.py` run through a bare interpreter exits with one line naming `uv run`, instead of a `resilient_agent_loop` traceback mailed by cron every tick
+    - Candidate B1 -- `foundry record-check --config P --iter N [--json]`: the lost-record brake `roadmap_ledger_gaps` gets its first CLI consumer, and pm.md duty 3, reviewer.md and final.md cite it, so "is THIS iteration's ledger row + archive bullet in the tree" stops being a hand grep
+    - Candidate B2 -- `foundry inflight --team T --iter N --stage S` becomes the running agent's own clock: it filters to the caller's own attempt and prints elapsed/headroom, and the write-early sections of pm_scout.md / tester.md / final.md cite it
+    - Candidate B3 -- `directions --topic TERM` ends with one `record:` tally (considered in K iterations, won W, lost L), and pm_scout.md's DIRECTIONS step cites `--topic` beside `--limit 12`
+    winner: B1
+    ship: pending (not yet decided)
   iter-576
     lenses: new-capability, hardening/DX
     - Candidate A1 -- `new-product` infers `setup_cmd` and `test_cmd` from the repo's manifest and writes `setup_cmd` explicitly, so a Node repo no longer gets `uv sync` / `uv run pytest`
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `events --kind K` / `company-events --kind K` that matches zero records names the kinds that ARE in the log, instead of reading like a healthy empty feed
     - Candidate B3 -- `foundry prompt --stage pm_scout_a|pm_scout_b` previews the scout seats' real prompt, lens directive included
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 3f32b26
   iter-575
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- `single-brain` / `preflight` `--pattern` help and README #13/#15 say the matcher compares the interpreter's script BASENAME exactly, not a "process-command pattern"
@@ -3060,4 +3070,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-307 scouted iterations
+308 scouted iterations

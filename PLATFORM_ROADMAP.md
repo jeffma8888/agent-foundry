@@ -405,6 +405,7 @@ in the archive.
 - iter 574 -- speed: test_iter365/447 find ledger row N's commit by one `git log -S`, not a walk.
 - iter 575 -- hardening: `--pattern` takes an exact script basename; path/glob/empty -> exit 2.
 - iter 576 -- hardening: `watchdog-arm` armed line counts entries run without `uv run`.
+- iter 577 -- DX: `record-check` runs both ledger brakes on the worktree + in-flight `--iter N`.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

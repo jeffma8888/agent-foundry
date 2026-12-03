@@ -4660,6 +4660,190 @@ def git_ship_subjects(repo_dir) -> tuple[str, ...]:
 
 
 # --------------------------------------------------------------------------- #
+# `foundry record-check` (iter 577): the lost-record brakes, runnable BEFORE the
+# commit. `roadmap_ledger_gaps` / `roadmap_archive_gaps` only bite inside the
+# suite, keyed on git history, so an iteration's own records are invisible to
+# them until its `(foundry iter N)` commit exists -- `preship` clones HEAD only
+# and `commit-check` commits untagged. `--iter N` adds the in-flight iteration
+# to ship-truth so a seat can ask "will my records satisfy the brakes once the
+# commit says `(foundry iter N)`?" while the answer can still be fixed.
+# Read-only and DORMANT: only `main()` calls it; it writes no file/event/log.
+# --------------------------------------------------------------------------- #
+RECORD_CHECK_VERDICTS = {0: "RECORDED", 1: "GAP", 2: "UNKNOWN"}
+
+
+@dataclasses.dataclass(frozen=True)
+class RecordCheck:
+    """One `record-check` verdict. WHY a value type: the human report, the
+    `--json` document and the exit code are all rendered from this record, so
+    the three can never disagree. `iter_row` / `iter_bullet` are None when the
+    question was not asked (no `--iter`; `iter_bullet` also for index-only). An
+    UNKNOWN carries only its reason: every measured field stays at its empty
+    default, because nothing was decided."""
+    product: str
+    iter: int | None
+    shipped_count: int
+    ledger_gaps: tuple[int, ...] = ()
+    archive_gaps: tuple[int, ...] = ()
+    iter_row: bool | None = None
+    iter_bullet: bool | None = None
+    archive_present: bool = False
+    verdict: str = "UNKNOWN"
+    detail: str = ""
+    exit_code: int = 2
+
+
+def _recorded_iterations(text: str, pattern: re.Pattern[str]) -> set[int]:
+    """Iteration numbers `pattern` records in `text` (pure, total). Uses the
+    brakes' own patterns and `_iter_number`, so `- iter 0577 ` counts for 577
+    exactly as it does for `roadmap_ledger_gaps`."""
+    found: set[int] = set()
+    for line in (text or "").splitlines():
+        m = pattern.match(line)
+        number = _iter_number(m.group(1)) if m else None
+        if number is not None:
+            found.add(number)
+    return found
+
+
+def _iterations_phrase(numbers: Iterable[int]) -> str:
+    """`1, 2, 3` -- the comma list every GAP clause names its iterations with."""
+    return ", ".join(str(n) for n in numbers)
+
+
+def record_check_unknown(product: str, iter_n: int | None, reason: str) -> RecordCheck:
+    """PURE: the fail-closed UNKNOWN verdict. WHY a constructor of its own: every
+    unreadable input must read exit 2 and NEVER RECORDED, so no caller can build
+    an UNKNOWN that carries a stale RECORDED exit code."""
+    return RecordCheck(product=product, iter=iter_n, shipped_count=0,
+                       verdict="UNKNOWN", detail=reason, exit_code=2)
+
+
+def record_check_verdict(product: str, index_text: str, archive_text: str | None,
+                         shipped: Iterable[int],
+                         iter_n: int | None = None) -> RecordCheck:
+    """PURE core of `record-check`: roadmap strings + ship-truth in, verdict out.
+
+    `archive_text` is None when the `_ARCHIVE.md` sibling does not exist: the
+    product is index-only, so `roadmap_archive_gaps` is not applied and `--iter`
+    requires only the ledger row. With `iter_n`, N joins ship-truth and must
+    carry BOTH records (where an archive exists) -- stricter than the brakes,
+    because a bullet-only in-flight state passes them yet skips the PM's row.
+    """
+    tagged = tuple(sorted({n for n in (shipped or ()) if isinstance(n, int)
+                           and not isinstance(n, bool)}))
+    present = archive_text is not None
+    archive = archive_text if present else ""
+    want = tagged if iter_n is None else tuple(sorted(set(tagged) | {iter_n}))
+    ledger = tuple(roadmap_ledger_gaps(index_text, archive, want))
+    arch = tuple(roadmap_archive_gaps(index_text, archive)) if present else ()
+    row = bullet = None
+    if iter_n is not None:
+        row = iter_n in _recorded_iterations(index_text, _ROADMAP_LEDGER_ROW_RE)
+        if present:
+            bullet = iter_n in _recorded_iterations(archive,
+                                                    _ROADMAP_HISTORY_BULLET_RE)
+    clauses = []
+    if ledger:
+        clauses.append(f"no record in either file for iter(s) "
+                       f"{_iterations_phrase(ledger)}")
+    if arch:
+        clauses.append(f"ledger row without archive bullet for iter(s) "
+                       f"{_iterations_phrase(arch)}")
+    if iter_n is not None and iter_n not in ledger:
+        if row is False:
+            clauses.append(f"iter {iter_n} lacks its ledger row")
+        if bullet is False:
+            clauses.append(f"iter {iter_n} lacks its archive bullet")
+    code = 1 if clauses else 0
+    return RecordCheck(product=product, iter=iter_n, shipped_count=len(tagged),
+                       ledger_gaps=ledger, archive_gaps=arch, iter_row=row,
+                       iter_bullet=bullet, archive_present=present,
+                       verdict=RECORD_CHECK_VERDICTS[code],
+                       detail="; ".join(clauses), exit_code=code)
+
+
+def read_roadmap_records(roadmap: str) -> tuple[str | None, str | None, str]:
+    """The roadmap I/O seam: `(index_text, archive_text, error)` from the WORKTREE.
+
+    `archive_text` is None when the `<stem>_ARCHIVE.md` sibling does not exist
+    (index-only). `error` is non-empty -- and `record-check` fails closed -- when
+    `roadmap` is empty, the index is unreadable, or the archive EXISTS but is not
+    readable UTF-8 text (a directory, bad bytes). Never raises. Module-level so
+    `monkeypatch.setattr(foundry, "read_roadmap_records", ...)` scripts it."""
+    if not roadmap:
+        return None, None, "no roadmap configured (cfg.roadmap is empty)"
+    path = pathlib.Path(roadmap)
+    try:
+        index_text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        return None, None, f"roadmap index unreadable: {path.name} ({type(exc).__name__})"
+    archive_path = path.with_name(path.stem + "_ARCHIVE.md")
+    if not archive_path.exists():
+        return index_text, None, ""
+    try:
+        return index_text, archive_path.read_text(encoding="utf-8"), ""
+    except (OSError, ValueError) as exc:
+        return index_text, None, (f"roadmap archive unreadable: {archive_path.name} "
+                                  f"({type(exc).__name__})")
+
+
+def _gather_record_check(cfg: ProductConfig, iter_n: int | None) -> RecordCheck:
+    """Run both seams (by bare name) and the pure core; every failure is UNKNOWN."""
+    name = getattr(cfg, "name", "")
+    if iter_n is not None and iter_n < 1:
+        return record_check_unknown(name, iter_n, f"--iter must be >= 1, got {iter_n}")
+    index_text, archive_text, error = read_roadmap_records(getattr(cfg, "roadmap", ""))
+    if error or index_text is None:
+        return record_check_unknown(name, iter_n, error or "roadmap index unreadable")
+    subjects = git_ship_subjects(cfg.repo)
+    if not subjects:
+        return record_check_unknown(name, iter_n,
+                                    "git ship-truth unreadable (git log returned nothing)")
+    return record_check_verdict(name, index_text, archive_text,
+                                shipped_iterations(subjects), iter_n)
+
+
+def _record_check_report(result: RecordCheck) -> list[str]:
+    """Human report lines; the LAST line is always the verdict line."""
+    lines = [f"record-check ({result.product})"]
+    if result.verdict != "UNKNOWN":
+        inflight = f" + in-flight iter {result.iter}" if result.iter is not None else ""
+        lines.append(f"shipped: {result.shipped_count} iteration(s) tagged in git"
+                     f"{inflight}")
+        if result.iter is not None:
+            row = "present" if result.iter_row else "absent"
+            bullet = ("n/a" if result.iter_bullet is None
+                      else "present" if result.iter_bullet else "absent")
+            lines.append(f"iter {result.iter}: ledger row {row}, "
+                         f"archive bullet {bullet}")
+        if not result.archive_present:
+            lines.append("archive: absent -- index-only")
+    tail = f" -- {result.detail}" if result.detail else ""
+    lines.append(f"verdict: {result.verdict}{tail}")
+    return lines
+
+
+def record_check_cli(cfg: ProductConfig, iter_n: int | None = None,
+                     as_json: bool = False) -> int:
+    """`foundry record-check`: will the roadmap records satisfy the lost-record
+    brakes once this tree is committed? Exit 0 RECORDED / 1 GAP / 2 UNKNOWN.
+
+    WHY: the suite's brakes key on git history, so no stage could run them on
+    the in-flight iteration before the commit. Dormant: only `main()` calls it;
+    it writes no file, no log line and no event."""
+    result = _gather_record_check(cfg, iter_n)
+    if as_json:
+        doc = dataclasses.asdict(result)
+        doc["ledger_gaps"] = list(result.ledger_gaps)
+        doc["archive_gaps"] = list(result.archive_gaps)
+        print(json.dumps(doc, indent=2))
+    else:
+        print("\n".join(_record_check_report(result)))
+    return result.exit_code
+
+
+# --------------------------------------------------------------------------- #
 # Product-config linter (`foundry lint-config`) -- the CONFIG-validation
 # complement to `doctor`'s ENV validation (item 9) and `lint-spec`'s SPEC
 # validation (item 5).
@@ -32190,6 +32374,18 @@ def main(argv: list[str] | None = None) -> int:
                      help="FOUNDRY_HOLD_KIND value the command sees (default: test)")
     ntf.add_argument("--json", action="store_true",
                      help="emit ONE JSON document; same 0/1/2 exit code")
+    # `record-check` (iter 577) runs the two roadmap lost-record brakes over the
+    # WORKTREE roadmap files plus git ship-truth, `--iter N` adding the in-flight
+    # iteration. Dispatched BEFORE `load_config` through the mkdir-free
+    # `read_config`; writes nothing. Exit 0 RECORDED / 1 GAP / 2 UNKNOWN.
+    rck = sub.add_parser("record-check")
+    rck.add_argument("--config", required=True,
+                     help="path to product JSON config")
+    rck.add_argument("--iter", type=int, default=None, dest="iter_n",
+                     help="in-flight iteration N: count it as shipped and require "
+                          "its `- iter N ` row and `- **iter N ` bullet")
+    rck.add_argument("--json", action="store_true",
+                     help="emit ONE JSON document; same 0/1/2 exit code")
     # `stage-times` prints a read-only, offline per-(team,stage) attempt-DURATION
     # digest parsed from the shared `dispatcher.out` -- count / median / max /
     # timeouts(no-output attempts) -- and WARNs on any (team,stage) whose MEDIAN
@@ -32968,6 +33164,14 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError, TypeError) as exc:
             return _config_read_failure(args.cmd, args.config, exc)
         return notify_test_cli(notify_cfg, kind=args.kind, as_json=args.json)
+    if args.cmd == "record-check":
+        # Dispatched BEFORE load_config, whose `state` mkdir would break this
+        # read-only verb's promise to write nothing.
+        try:
+            record_cfg = read_config(args.config)
+        except (OSError, ValueError, TypeError) as exc:
+            return _config_read_failure(args.cmd, args.config, exc)
+        return record_check_cli(record_cfg, iter_n=args.iter_n, as_json=args.json)
     if args.cmd == "resumable":
         # Dispatched BEFORE load_config, whose `state` mkdir would manufacture the
         # very directory whose absence this verb must report as exit 2.

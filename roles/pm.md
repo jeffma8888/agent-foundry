@@ -100,6 +100,9 @@ the same work checkpointed early survives the kill.
    brake (`roadmap_ledger_gaps`) fails the ship when an iteration git reports as shipped
    has a record in NEITHER file -- deferring the record to a successor is what
    permanently lost iterations 64 and 122.
+   After writing the two records, and before finishing, run `python3 <checkout>/foundry.py record-check --config PRODUCT_CONFIG --iter N`:
+   exit 0 `RECORDED` means both brakes will pass once the commit is tagged, exit 1 `GAP`
+   names the record still missing.
 4. Write the spec to your required output file, containing:
    - `GAP:` — REQUIRED, one line, ANSWERING the external gap-register block your
      prompt carries. Exactly one of the two forms the tracked integration spec

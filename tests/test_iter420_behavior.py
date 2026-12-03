@@ -731,7 +731,7 @@ def test_b10_verb_sentence_uses_the_card_invocation_shape():
 def test_b11_role_card_verbs_lists_the_four_gate_verbs_sorted():
     card = FINAL_CARD.read_text(encoding="utf-8")
     verbs = foundry.role_card_verbs(card)
-    assert tuple(verbs) == ("leak-check", "ledger-key", "preship", "staged-check")
+    assert tuple(verbs) == ("leak-check", "ledger-key", "preship", "record-check", "staged-check")  # +`record-check` (iter 577)
     assert tuple(verbs) == tuple(sorted(verbs))
 
 

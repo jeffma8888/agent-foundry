@@ -51,7 +51,7 @@ VERDICT_TOKENS = ("verdict: DUAL", "verdict: SINGLE")
 # Counted, not enumerated, so the check stays about the INVARIANT rather than
 # re-typing a table the census already owns -- keep it an EXACT equality, never
 # `>=`, so an accidental verb still reds.
-EXPECTED_VERB_COUNT = 69  # +1 for `reverts` (iter 468), +1 for `resume` (iter 497), +1 for `overlay` (iter 503), +1 for `resumable` (iter 540), +1 for `commit-check` (iter 551), +1 for `notify-test` (iter 564)
+EXPECTED_VERB_COUNT = 70  # +1 for `reverts` (iter 468), +1 for `resume` (iter 497), +1 for `overlay` (iter 503), +1 for `resumable` (iter 540), +1 for `commit-check` (iter 551), +1 for `notify-test` (iter 564), +1 for `record-check` (iter 577)
 
 
 def _cap(fn):
