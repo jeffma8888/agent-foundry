@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-578
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- (OPERATOR pin 2026-12-02) guard the `record-check` sentences in roles/final.md and roles/pm.md duty 3 so only products whose suite enforces the lost-record brakes (today `_platform`) run it, locked by a test
+    - Candidate A2 -- `record-check` reports its own enforcement scope: a `brakes: enforced|not-enforced` line and a `--json` key, using the same predicate as A1, so a script or card can tell a binding GAP from historical noise
+    - Candidate A3 -- `foundry pins --config P [--json]` lists the OPERATOR bullets above the archive heading, splits each into SHIPPED (its own text cites a `DONE (<sha>` or a DIRECTIONS winner/PUSHED after the pin date) vs OPEN, and pm_scout.md / pm.md's pin rule cite it
+    - Candidate B1 -- (OPERATOR pin 2026-12-02, listed first per the pin rule) guard the `record-check` sentences in roles/final.md:81 and roles/pm.md:103 to products whose suite enforces the lost-record brakes (today `_platform` only), locked by a test
+    - Candidate B2 -- the "add one CLI verb" pin tax shrinks from 5 test edits to 2: delete the duplicate `== 70` verb-count literals in test_iter497 b11 and test_iter503 b13, and the duplicate final-card verb tuple in test_iter420 b11
+    - Candidate B3 -- roadmap item (q) next bite: the four scan-family Company* roll-ups share ONE `files_scanned`, `total_findings` and `n_flagged`, and three share ONE `total_parse_errors`, via the `x = property(_fn)` shape that 207/530/556/566 already shipped
+    winner: A1
+    ship: pending (not yet decided)
   iter-577
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- `commit-check` tags its throwaway clone commit `(foundry iter N)`, so the git-history-keyed ledger brakes see the in-flight iteration as shipped, the way preship will
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `foundry inflight --team T --iter N --stage S` becomes the running agent's own clock: it filters to the caller's own attempt and prints elapsed/headroom, and the write-early sections of pm_scout.md / tester.md / final.md cite it
     - Candidate B3 -- `directions --topic TERM` ends with one `record:` tally (considered in K iterations, won W, lost L), and pm_scout.md's DIRECTIONS step cites `--topic` beside `--limit 12`
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 98dc38e
   iter-576
     lenses: new-capability, hardening/DX
     - Candidate A1 -- `new-product` infers `setup_cmd` and `test_cmd` from the repo's manifest and writes `setup_cmd` explicitly, so a Node repo no longer gets `uv sync` / `uv run pytest`
@@ -3070,4 +3080,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-308 scouted iterations
+309 scouted iterations
