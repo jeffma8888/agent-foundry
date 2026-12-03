@@ -153,7 +153,13 @@ core stages above byte-for-byte, so the default path is unchanged.
   (skipped, HEALTHY) and never raises a false hotfix.
 - **Tester isolation.** The Tester may read the spec, README, roadmap, `tests/`,
   and the product's observable output — never `src/`, notes, or diffs. Its tests
-  encode the spec, not the implementation.
+  encode the spec, not the implementation. The prompt channel is isolated too
+  (OPERATOR 2026-11-28): every stage in `TESTER_ISOLATED_STAGES` receives the
+  learnings digest only after `drop_current_iteration_lessons` strips this
+  iteration's implementation-side lessons (`ENG`, `REV`, `FIX`, `FINAL`, ...),
+  while spec-side tags (`PM`, `TEST`, every scout) and older iterations are kept.
+  That stage tuple is derived from the retry table (`UNFINISHED_TEST_RETRY_STAGES`),
+  not hand-listed, because iter 560's hand-listed literal missed `tester-retry2`.
 - **Anti-delegation clause** is appended to every stage prompt (see
   `foundry.ANTI_DELEGATION`). Without it a general-purpose sub-agent inherits the
   heavy-work gate and recursively launches another runner instead of working.

@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-580
+    lenses: performance-and-throughput, narrative-and-docs
+    - Candidate A1 -- the test-side foundry.py-parsing helpers call the shipped `foundry._oracle_parse` instead of `ast.parse`, starting with the top 10 by measured cost (514/208/165/537/201/220/530/541/325/556)
+    - Candidate A2 -- test_iter487 and test_iter375 memoize their whole-tests/-tree scan RESULT per process, so the 2+ tests that each re-walk tests/ share one walk (3,926 parses, 26.5 CPU-s)
+    - Candidate A3 -- the `company-weak-tests` live smoke (test_iter43 b8) checks its human-mode exit code from the JSON run instead of a second full fleet scan, removing 3,800 of the suite's 23,348 small parses (about 25 CPU-s)
+    - Candidate B1 -- ARCHITECTURE's "Tester isolation" invariant bullet names its prompt-channel half: `TESTER_ISOLATED_STAGES` stages get the learnings digest with the current iteration's lessons dropped
+    - Candidate B2 -- ARCHITECTURE's durable-memory bullet stops claiming "`build_prompt` -- and ONLY `build_prompt` -- bounds the digest by CHARACTERS"
+    - Candidate B3 -- ARCHITECTURE's notify bullet stops claiming a pager CONFIG change needs a dispatcher restart: a `notify_cmd` edit applies at the product's next shift, and only pager CODE waits for a restart
+    winner: B1
+    ship: pending (not yet decided)
   iter-579
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- delete the duplicate verb-count and final-card verb-tuple pins in test_iter497 b11, test_iter503 b13 and test_iter420 b11
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the suite's ~40 private foundry.py-parsing helpers share ONE `tests/_shared.py::foundry_module_ast()` (functools.cache), starting with the top 7 by count (514/165/208/201/537/220/325 = 49 parses)
     - Candidate B3 -- the ~64 whole-tests/-tree re-parses per suite run (23,749 small-source parses, 91.7 CPU-s) find their top 3 callers and route them through the existing `TEST_TREE_CACHE` / `_guard_nodes` memo
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED fa885fc
   iter-578
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- (OPERATOR pin 2026-12-02) guard the `record-check` sentences in roles/final.md and roles/pm.md duty 3 so only products whose suite enforces the lost-record brakes (today `_platform`) run it, locked by a test
@@ -3090,4 +3100,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-310 scouted iterations
+311 scouted iterations
