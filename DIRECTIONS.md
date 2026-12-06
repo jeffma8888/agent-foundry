@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-583
+    lenses: hardening/DX, integration-and-adoption
+    - Candidate A1 -- a product config whose top level is not a JSON object gets the one-line "must hold a JSON object" error that its overlay already gets, not a raw AttributeError traceback in 30 verbs
+    - Candidate A2 -- an empty `history --since` window stops printing the same "no iterations yet" a brand-new product prints, and names the unwindowed total
+    - Candidate A3 -- a `history --since` window older than the events log states how many iterations it could not window, instead of silently dropping them
+    - Candidate B1 -- `company-history --since Nd|YYYY-MM-DD [--json]`: give the fleet ledger the window that `history` (581) and `company-changelog` already have
+    - Candidate B2 -- pm_scout.md and pm.md cite `directions --topic TERM` beside `--limit 12`, so a topic that lost more than 12 iterations ago is checked before it is re-pitched
+    - Candidate B3 -- `new-product`'s "Next steps" block puts `preflight --config <path>` before `once`, and says a running dispatcher reads `work_items` only at launch
+    winner: A1
+    ship: pending (not yet decided)
   iter-582
     lenses: new-capability, hardening/DX
     - Candidate A1 -- `company-history --since Nd|YYYY-MM-DD [--json]`: the fleet-wide weekly outcome scoreboard
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- an empty `--since` window stops claiming "no iterations yet", and a missing events log stops reading as a quiet week
     - Candidate B3 -- a `--since` window wider than the events log stops silently dropping the iterations that predate it
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 2a879c1
   iter-581
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- foundry.py's section-banner comments stop calling run-path code DORMANT: iter 514's closure brake extends from docstrings to the `# ----` banner above each def
@@ -3120,4 +3130,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-313 scouted iterations
+314 scouted iterations

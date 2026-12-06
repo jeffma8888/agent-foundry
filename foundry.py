@@ -627,7 +627,16 @@ def raise_unknown_config_keys(raw: Mapping[str, object], source: object) -> None
 
     The message names the FILE because the dispatcher logs only the exception repr --
     the operator otherwise sees the mistake without seeing which file they mistyped.
+
+    A non-object `raw` (a JSON list, string, number or null) is rejected FIRST: iterating
+    it would otherwise misreport a string's characters or a list's items as "unknown
+    keys", or let `load_config`'s `data.items()` escape `main()` as a traceback. Guarded
+    here, not in the sha256-pinned `load_config` body (iter 503), so every caller
+    inherits the iter-506 one-line `cannot read config` contract.
     """
+    if not isinstance(raw, Mapping):
+        raise ConfigKeyError(
+            f"product config {source} must hold a JSON object, got {type(raw).__name__}")
     unknown = unknown_config_keys(raw)
     if unknown:
         raise ConfigKeyError(
