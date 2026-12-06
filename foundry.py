@@ -15720,6 +15720,15 @@ class HistorySummary:
         return sum(1 for r in self.records if r.postrelease == "BROKEN")
 
     @property
+    def no_ship(self) -> int:
+        """Records with NO ship action (`action is None`: killed/abandoned before
+        the gate wrote a token). `action` is exactly PUSHED/REVERTED/None, so
+        `shipped + reverted + no_ship == total` -- without this term the rollup's
+        own terms did not add up to its total (iter 582). Orthogonal to `broken`,
+        which stays a post-release verdict."""
+        return sum(1 for r in self.records if r.action is None)
+
+    @property
     def exit_code(self) -> int:
         """`2` iff nothing to report else `0` -- history never gates on a
         past-then-fixed breakage (current attention is `foundry status`'s job)."""
@@ -15733,11 +15742,15 @@ class HistorySummary:
         zero-pad), the record's `label`, and `post-release: HEALTHY|BROKEN|
         unknown` (`unknown` when there is no verdict); and a final rollup line
         `{total} iterations: {shipped} shipped, {reverted} reverted, {broken}
-        broken`. When there are no records it also carries `no iterations yet`
-        (and the rollup naturally shows `0 iterations`)."""
+        broken, {no_ship} no-ship` (the `no-ship` term is appended LAST so every
+        older `... broken` substring still matches, and makes the shipped /
+        reverted / no-ship terms sum to `total`). When there are no records it
+        also carries `no iterations yet` (and the rollup naturally shows
+        `0 iterations`)."""
         header = f"foundry history -- {self.product}"
         rollup = (f"{self.total} iterations: {self.shipped} shipped, "
-                  f"{self.reverted} reverted, {self.broken} broken")
+                  f"{self.reverted} reverted, {self.broken} broken, "
+                  f"{self.no_ship} no-ship")
         if not self.records:
             return "\n".join([header, "  no iterations yet", rollup])
         rows = []
@@ -21770,6 +21783,12 @@ class CompanyHistory(CompanyRollupCounts):
         """Company broken = the SUM of every gathered product's `broken`."""
         return sum(p.broken for p in self.products)
 
+    @property
+    def no_ship(self) -> int:
+        """Company no-ship = the SUM of every gathered product's `no_ship`, so the
+        company rollup's terms add up to its total like each product's do."""
+        return sum(p.no_ship for p in self.products)
+
     exit_code = property(_company_info_exit_code)
 
     verdict = property(_company_info_verdict)
@@ -21780,13 +21799,15 @@ class CompanyHistory(CompanyRollupCounts):
         Contains, as substrings: the `dispatch_path`; a counts line reporting the
         number of GATHERED products, the disabled count, and the error count, PLUS
         the company rollup `{total} iterations: {shipped} shipped, {reverted}
-        reverted, {broken} broken`; ONE line per gathered product with its
-        `product` name AND its OWN rollup (same `{total} iterations: ...` shape);
+        reverted, {broken} broken, {no_ship} no-ship`; ONE line per gathered
+        product with its `product` name AND its OWN rollup (same
+        `{total} iterations: ... no-ship` shape);
         one line per disabled item with its name and `disabled`; one line per
         error with its name, `ERROR`, and the message; and a final `verdict:` line
         whose token EQUALS `verdict`."""
         rollup = (f"{self.total} iterations: {self.shipped} shipped, "
-                  f"{self.reverted} reverted, {self.broken} broken")
+                  f"{self.reverted} reverted, {self.broken} broken, "
+                  f"{self.no_ship} no-ship")
         lines = [
             "foundry company-history",
             f"  dispatch config: {self.dispatch_path}",
@@ -21795,7 +21816,8 @@ class CompanyHistory(CompanyRollupCounts):
         ]
         for p in self.products:
             p_rollup = (f"{p.total} iterations: {p.shipped} shipped, "
-                        f"{p.reverted} reverted, {p.broken} broken")
+                        f"{p.reverted} reverted, {p.broken} broken, "
+                        f"{p.no_ship} no-ship")
             lines.append(f"  - {p.product}: {p_rollup}")
         for name in self.disabled:
             lines.append(f"  - {name}: disabled")

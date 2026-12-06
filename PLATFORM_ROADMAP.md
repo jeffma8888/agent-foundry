@@ -410,6 +410,7 @@ in the archive.
 - iter 579 -- speed: 5 test-only AST oracles share one size-gated 2-tree foundry.py parse memo.
 - iter 580 -- docs: ARCHITECTURE tester-isolation bullet names its prompt-channel half + drift test.
 - iter 581 -- feat: `history --since Nd|DATE` windows the outcome ledger by each iteration's begin event.
+- iter 582 -- fix: history/company-history rollups add an `N no-ship` term so the terms sum to the total.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

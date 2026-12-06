@@ -201,7 +201,7 @@ uv run python foundry.py gate-scope --config products/repolens/config.json  # [-
 # 9. Company-health probe: latest iter + last ship's POSTRELEASE verdict + the HOTFIX/SPEED flags + prd (exit 0 healthy/1 attention/2 nothing shipped):
 uv run python foundry.py status --config products/repolens/config.json  # [--json for one machine-readable snapshot: dashboards/alerts; same 0/1/2 exit code]
 
-# 10. Multi-iteration ship ledger: each iteration's ACTION + POSTRELEASE outcome, ascending, + a rollup (exit 0 has-history/2 nothing shipped); read-only:
+# 10. Multi-iteration ship ledger: each iteration's ACTION + POSTRELEASE outcome, ascending, + a rollup `N iterations: A shipped, B reverted, C broken, D no-ship` whose shipped + reverted + no-ship terms sum to N (no-ship = no ship token; broken overlaps them; the `company-history` lines use the same shape) (exit 0 has-history/2 nothing shipped); read-only:
 uv run python foundry.py history --config products/repolens/config.json  # [--limit N] [--json for one machine-readable ledger doc: dashboards/reporter; same 0/2 exit code, honours --limit] [--since Nd|YYYY-MM-DD keeps only iterations whose own 'iteration N begins' event falls in the window]
 
 # 11. Per-iteration suite wall-time digest: each iter's fresh-clone suite seconds + a min/max/avg/last + slow-count rollup (exit 0 has-measured-timings/2 none measured); read-only:
