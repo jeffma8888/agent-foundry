@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-586
+    lenses: performance-and-throughput, narrative-and-docs
+    - Candidate A1 -- one fresh-interpreter `import foundry, dispatcher` probe per worker, not 308: a content-keyed memo in tests/conftest.py
+    - Candidate A2 -- `gather_test_quality` builds each file's test-function list once, not three times (production `company-test-quality` 16.9 s profiled)
+    - Candidate A3 -- test-side CLI spawns run `python -m foundry` (bytecode-cached), not `python foundry.py` (recompiles 33k lines each spawn)
+    - Candidate B1 -- roles/final.md and `ship_decision`'s docstring name `parse_ship_action` as the live ship reader, but `run_iteration`'s gate reads a `contains` substring, and a killed round RETRIES instead of reverting
+    - Candidate B2 -- `history` / `company-history` call the RUNNING iteration `no-ship`, so every mid-shift report states one false outcome; label it `in-flight`
+    - Candidate B3 -- README's company-* roll-up ordinals are stale: #22 says "the 6th and LAST company-* member" and #20 says "a family now 10 strong", while the parser registers 11 `company-*` verbs; derive the count and lock it
+    winner: B1
+    ship: pending (not yet decided)
   iter-585
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- item (q): the three scanner Company* roll-ups share ONE `render` + `_rollup` body, keyed by two class constants (verb, finding noun)
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- the suite parses the 33k-line foundry.py 129 times (73.8 CPU-s). Route its top callers through the iter-579 memo so it is about one parse per worker
     - Candidate B3 -- run the two PM scout seats concurrently behind a default-off `parallel_scouts` flag (scout phase is 361-890 s of each ~1200-2000 s iteration)
     winner: B2
-    ship: pending (not yet decided)
+    ship: PUSHED 72659cd
   iter-584
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- `company-status` flags enabled teams the running dispatcher never loaded (and loaded teams since removed), read from the `dispatcher up; N team(s): a, b` banner it already writes
@@ -3150,4 +3160,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-316 scouted iterations
+317 scouted iterations

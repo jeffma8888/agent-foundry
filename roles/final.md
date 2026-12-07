@@ -13,10 +13,16 @@ the same work checkpointed early survives the kill.
 
 **EXCEPTION for this card -- the `ACTION:` line is VERIFY-FIRST, never write-early.**
 Checkpoint your evidence and reasoning as early as you like, but that last line IS the
-ship decision: `parse_ship_action` recognises ONLY `PUSHED` and `REVERTED`, so any other
-last line (`PENDING`, a placeholder, prose) is unrecognised and the loop REVERTS the
-iteration. Run the gate checklist first, then write the `ACTION:` line ONCE, only after
-the decision is real -- never as a placeholder you intend to overwrite. Four iterations of
+ship decision. The loop's final gate looks for `ACTION: PUSHED` / `ACTION: REVERTED` in
+your output file with `contains` and hands the token to `ship_decision`: a `PUSHED` that
+the branch head corroborates ships, `REVERTED` reverts, and NO token (`PENDING`, a
+placeholder, prose) REVERTS the iteration whenever your round ran to completion or was the
+last round -- only a round killed at the cap earns one RETRY, which restarts you from the
+stale file. Every ledger (`history`, `outcomes`, `directions`) then re-reads the file with
+`parse_ship_action`, which accepts the token ONLY as the LAST non-empty line, so prose
+after it records even a real ship as no-ship. Run the gate checklist first, then write the
+`ACTION:` line ONCE, as the LAST non-empty line, only after the decision is real -- never
+as a placeholder you intend to overwrite. Four iterations of
 already-green work were lost exactly that way, each killed AFTER its own gates passed
 while holding a placeholder verdict.
 

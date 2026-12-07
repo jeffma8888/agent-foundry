@@ -49,6 +49,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import tokenize
 import tomllib
@@ -14933,11 +14934,12 @@ def ship_decision(*, action: str | None, head_moved: bool,
     `ShipDecision` on every path.
 
     Arguments (keyword-only so a caller can never transpose two booleans):
-      * `action` -- `parse_ship_action`'s output: `"PUSHED"`, `"REVERTED"` or
-        `None`. Matching is EXACT and CASE-SENSITIVE, so `"pushed"`,
-        `"PENDING"`, `"MAYBE"`, `""` and `"   "` are all treated exactly as
-        `None` -- an unrecognized token is an absent verdict, which is precisely
-        what `parse_ship_action` already decided by returning `None` for them.
+      * `action` -- the token the live gate in `run_iteration` read from the
+        final report with a `contains` substring test (deliberately NOT the
+        last-line `parse_ship_action` the ledgers use): `"PUSHED"`,
+        `"REVERTED"` or `None`. Matching is EXACT and CASE-SENSITIVE, so
+        `"pushed"`, `"PENDING"`, `"MAYBE"`, `""` and `"   "` are all treated
+        exactly as `None` -- an unrecognized token is an absent verdict.
       * `head_moved` -- whether the branch head actually advanced, i.e. today's
         `new_head != base`.
       * `attempt_killed` -- whether THIS stage attempt was killed at the hard
@@ -17825,8 +17827,9 @@ WRITE_EARLY_MECHANISM: str = "write a complete-but-minimal version"
 WRITE_EARLY_EXCEPTION_ANCHOR: str = "EXCEPTION for this card"
 
 # The cards whose output file ends in a machine-parsed sentinel line:
-# `roles/final.md` (`parse_ship_action` accepts ONLY `PUSHED`/`REVERTED`, so an
-# `ACTION: PENDING` placeholder is unrecognised and the iteration REVERTS) and
+# `roles/final.md` (the gate's `contains` read accepts ONLY `PUSHED`/`REVERTED`,
+# so an `ACTION: PENDING` placeholder is no verdict and `ship_decision` REVERTS --
+# or, for a round killed at the cap with rounds left, grants one RETRY) and
 # `roles/tester.md` (an UNMARKED `RESULT: FAIL` classifies RED and spends the
 # iteration's single repair round on a fix pass with nothing to fix). Every other
 # card is exempt ON PURPOSE -- an engineer or reporter checkpoint costs nothing,
@@ -17921,6 +17924,131 @@ def write_early_card_audit(cards: Mapping[str, str]) -> WriteEarlyCardAudit:
         missing_exception=tuple(missing_exception),
         ok=not missing_marker and not missing_mechanism and not missing_exception,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Ship-reader card lock (iteration 586)
+#
+# roles/final.md once explained the ship decision by naming `parse_ship_action`,
+# but the live final gate in `run_iteration` reads the token with a `contains`
+# substring test and hands it to `ship_decision` (SHIP / RETRY / REVERT). A gate
+# agent that believes the wrong reader cannot reason about its retry round or
+# about why the ledgers label a prose-trailed ship no-ship. These two pure
+# functions let the SUITE read the reader names off the gate's own AST and fail
+# the moment the card's EXCEPTION paragraph credits a reader the gate does not use.
+# --------------------------------------------------------------------------- #
+
+_CARD_GATE_WORD_RE = re.compile(r"\b(loop|gate)\b", re.IGNORECASE)
+
+
+def _bare_callee(node: ast.AST) -> str | None:
+    """The callee name of a call whose `func` is a bare `ast.Name`, else None.
+
+    WHY bare names only: the gate calls its seams by bare module name (the
+    seam-visibility convention), while an attribute call (`self.f`, `mod.f`) is
+    some other object's method and is not a reader this oracle can vouch for.
+    """
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id
+    return None
+
+
+def final_gate_ship_readers(source: str) -> tuple[tuple[str, ...], str | None]:
+    """Read `(action_readers, decider)` off the final gate's source by AST.
+
+    `action_readers` is the sorted, de-duplicated bare-name callees anywhere in
+    the value of the FIRST single-target `action = ...` assignment; `decider` is
+    the OUTER bare-name callee of the FIRST single-target `decision = <call>`.
+    A missing piece is `()` / `None`.
+
+    WHY from the AST rather than a docs claim: the card prose drifted from the
+    call site once already, so the truth must come from the code (PRC-012). The
+    source is dedented first so a method or an `inspect.getsource` slice parses.
+
+    Pure and TOTAL: no I/O, never raises -- non-str, empty or unparsable input
+    returns `((), None)`, because a brake that tracebacks is a brake nobody runs.
+    DORMANT: zero call site in the running pipeline; only the suite consumes it.
+    """
+    if not isinstance(source, str) or not source.strip():
+        return (), None
+    try:
+        tree = ast.parse(textwrap.dedent(source))
+    except Exception:  # noqa: BLE001 -- totality is the contract
+        return (), None
+    assigns = sorted(
+        (n for n in ast.walk(tree)
+         if isinstance(n, ast.Assign) and len(n.targets) == 1
+         and isinstance(n.targets[0], ast.Name)),
+        key=lambda n: (n.lineno, n.col_offset))
+    readers: tuple[str, ...] = ()
+    decider: str | None = None
+    seen_action = False
+    for node in assigns:
+        target = node.targets[0].id  # type: ignore[attr-defined]
+        if target == "action" and not seen_action:
+            seen_action = True
+            names = {_bare_callee(sub) for sub in ast.walk(node.value)}
+            readers = tuple(sorted(n for n in names if n is not None))
+        elif target == "decision" and decider is None:
+            decider = _bare_callee(node.value)
+    return readers, decider
+
+
+def _exception_paragraph(card_text: str) -> str | None:
+    """The card's EXCEPTION paragraph joined with single spaces, or None.
+
+    The paragraph is the line holding `WRITE_EARLY_EXCEPTION_ANCHOR` plus every
+    following line up to the first blank one; scoping to it keeps a mention of
+    a reader elsewhere in the card from satisfying (or tripping) the lock.
+    """
+    anchor = WRITE_EARLY_EXCEPTION_ANCHOR  # module global, read at CALL time
+    if not isinstance(card_text, str):
+        return None
+    lines = card_text.splitlines()
+    start = next((i for i, line in enumerate(lines) if anchor in line), None)
+    if start is None:
+        return None
+    para: list[str] = []
+    for line in lines[start:]:
+        if not line.strip():
+            break
+        para.append(line.strip())
+    return " ".join(para)
+
+
+def ship_reader_card_gaps(card_text: str, action_readers: Iterable[str],
+                          decider: str | None) -> tuple[str, ...]:
+    """Problems with how the final card's EXCEPTION paragraph names the ship path.
+
+    Returns a sorted, de-duplicated tuple, empty when the paragraph backticks
+    every reader in `action_readers` and the `decider`, and never credits
+    `parse_ship_action` in a sentence about the loop or gate unless the gate
+    really reads with it. `("exception paragraph absent",)` alone when the
+    anchor is missing or `card_text` is not a str.
+
+    WHY sentence-scoped for `parse_ship_action`: the card SHOULD still name it --
+    every ledger re-reads the file with it -- so only a sentence that ties it to
+    the loop/gate is the false claim that cost green iterations.
+    Pure and TOTAL; DORMANT (zero call site in the running pipeline).
+    """
+    para = _exception_paragraph(card_text)
+    if para is None:
+        return ("exception paragraph absent",)
+    try:
+        readers = tuple(r for r in action_readers if isinstance(r, str))
+    except TypeError:
+        readers = ()
+    gaps: set[str] = set()
+    if isinstance(decider, str) and f"`{decider}`" not in para:
+        gaps.add(f"decider not named: {decider}")
+    for reader in readers:
+        if f"`{reader}`" not in para:
+            gaps.add(f"reader not named: {reader}")
+    if "parse_ship_action" not in readers and any(
+            "`parse_ship_action`" in sentence and _CARD_GATE_WORD_RE.search(sentence)
+            for sentence in para.split(". ")):
+        gaps.add("credits non-gate reader: parse_ship_action")
+    return tuple(sorted(gaps))
 
 
 # --------------------------------------------------------------------------- #
