@@ -434,7 +434,7 @@ def test_b13_census_and_readme_index():
     src = (_ROOT / "foundry.py").read_text()
     verbs = foundry.foundry_cli_verbs(src)
     assert "overlay" in verbs
-    assert len(set(verbs)) == 70  # +1 `resumable` (iter 540), +1 `commit-check` (iter 551), +1 `notify-test` (iter 564), +1 `record-check` (iter 577)
+    assert len(set(verbs)) == 71  # +1 `resumable` (iter 540), +1 `commit-check` (iter 551), +1 `notify-test` (iter 564), +1 `record-check` (iter 577), +1 `undo` (iter 587)
     readme = (_ROOT / "README.md").read_text()
     audit = foundry.readme_verb_index_gaps(readme, verbs)
     assert audit.ok is True and tuple(audit.missing_verbs) == (), audit

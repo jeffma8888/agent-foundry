@@ -415,6 +415,7 @@ in the archive.
 - iter 584 -- refactor: item (q) scan-family counts (15 copies in 4 Company* roll-ups) -> 4 `_company_scan_*` fns.
 - iter 585 -- speed: 7 test files route 53 full foundry.py parses through the iter-579 `_oracle_parse` memo.
 - iter 586 -- docs: final.md + `ship_decision` name the gate's real reader (`contains`) and its RETRY round.
+- iter 587 -- feat: `undo --iter N` read-only back-out plan: CLEAN + commands, or CONFLICT + blocking files.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

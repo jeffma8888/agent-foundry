@@ -4897,6 +4897,246 @@ def record_check_cli(cfg: ProductConfig, iter_n: int | None = None,
 
 
 # --------------------------------------------------------------------------- #
+# `foundry undo --iter N` (iter 587): a READ-ONLY plan for backing out ONE
+# shipped iteration. The loop ships unattended, and a plain `git revert <sha>`
+# of an older ship conflicts on the ledger files (DIRECTIONS.md, the roadmap and
+# its `_ARCHIVE.md` twin) that every later iteration appends to -- and reverting
+# them would DELETE ledger rows the `roadmap_ledger_gaps` brake keys on. So the
+# plan reverses the iteration's CODE and keeps its ledger records: the same
+# `recoverable_ledger_excludes` names and `git apply -R --check` probe that
+# `recoverable_landed` uses, pointed at the shipped commits. Dormant: only
+# `main()` calls it; it writes, commits and pushes nothing (the one temp patch
+# file lives in the system temp dir and is removed in a `finally`).
+# --------------------------------------------------------------------------- #
+UNDO_EXIT_CODES = {"CLEAN": 0, "CONFLICT": 1, "NOT-FOUND": 2, "NOTHING": 2}
+
+#: One `error: <path>: <message>` line of `git apply --check` output. The lazy
+#: path group stops at the FIRST `: `, so `error: patch failed: X:N` yields the
+#: path `patch failed`, which `undo_conflict_paths` drops (it repeats the file
+#: the following `X: patch does not apply` line already names).
+_UNDO_APPLY_ERROR_RE = re.compile(r"^error: (?P<path>.+?): (?P<msg>.*)$")
+
+
+def _undo_str_items(values: object) -> list[str]:
+    """The `str` members of `values` (TOTAL). A bare `str` is ONE item, never
+    its characters -- a caller passing `"DIRECTIONS.md"` means that one name."""
+    if isinstance(values, str):
+        return [values]
+    try:
+        return [item for item in values if isinstance(item, str)]  # type: ignore[union-attr]
+    except TypeError:
+        return []
+
+
+def undo_split_paths(paths: object,
+                     excludes: object) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """`(code, ledger)`: each sorted and unique; a path is ledger iff it EQUALS
+    one of `excludes` -- `recoverable_landed`'s rule, so the plan and the
+    `--exclude` flags git applies agree. PURE and TOTAL: a non-iterable input or
+    a non-`str` element is skipped, never raised on."""
+    skip = set(_undo_str_items(excludes))
+    found = set(_undo_str_items(paths))
+    return (tuple(sorted(p for p in found if p not in skip)),
+            tuple(sorted(p for p in found if p in skip)))
+
+
+def undo_conflict_paths(git_apply_output: object) -> tuple[str, ...]:
+    """Every file a failed `git apply --check` blames, sorted and unique.
+
+    PURE and TOTAL: reads only `error: X: <msg>` lines, dropping the
+    `error: patch failed: X:N` shape (its line-number suffix is not a path, and
+    the same X is named again by `X: patch does not apply`). A non-`str` input
+    or one with no such line yields `()`."""
+    if not isinstance(git_apply_output, str):
+        return ()
+    found: set[str] = set()
+    for line in git_apply_output.splitlines():
+        match = _UNDO_APPLY_ERROR_RE.match(line.rstrip("\r"))
+        if match and not match.group("path").startswith("patch failed"):
+            found.add(match.group("path"))
+    return tuple(sorted(found))
+
+
+@dataclasses.dataclass(frozen=True)
+class UndoPlan:
+    """One `undo` plan. WHY a value type: the text report, the `--json`
+    document and the exit code all render from this record, so they cannot
+    disagree. `commits` is `(full sha, subject)` pairs, newest first; `commands`
+    is non-empty ONLY for CLEAN, so no caller can be handed a revert recipe the
+    reverse-apply check did not prove."""
+    product: str
+    iter_n: int
+    commits: tuple[tuple[str, str], ...] = ()
+    code_files: tuple[str, ...] = ()
+    ledger_files: tuple[str, ...] = ()
+    conflicts: tuple[str, ...] = ()
+    verdict: str = "NOT-FOUND"
+    commands: tuple[str, ...] = ()
+    detail: str = ""
+
+    @property
+    def exit_code(self) -> int:
+        """0 CLEAN / 1 CONFLICT / 2 NOT-FOUND or NOTHING (nothing to decide)."""
+        return UNDO_EXIT_CODES.get(self.verdict, 2)
+
+
+def undo_tagged_commits(log_text: object, iter_n: int) -> tuple[tuple[str, str], ...]:
+    """`(sha, subject)` for every `git log --format=%H %s` line tagged
+    `(foundry iter N)`, in log order (newest first). PURE and TOTAL. The tag is
+    compared as an exact INT, so `--iter 58` never matches `(foundry iter 586)`."""
+    if not isinstance(log_text, str):
+        return ()
+    found = []
+    for line in log_text.splitlines():
+        sha, _, subject = line.strip().partition(" ")
+        match = _CHANGELOG_TAG_RE.search(subject)
+        if sha and match and _iter_number(match.group(1)) == iter_n:
+            found.append((sha, subject))
+    return tuple(found)
+
+
+def undo_commands(commits: Sequence[tuple[str, str]], ledger_files: Sequence[str],
+                  iter_n: int) -> tuple[str, ...]:
+    """The CLEAN recipe (PURE): revert each commit newest first without
+    committing, restore the ledger files to HEAD so their rows survive, then ONE
+    commit whose message carries no `(foundry iter N)` tag -- so the back-out is
+    never counted as a ship of N."""
+    lines = [f"git revert --no-commit {sha}" for sha, _ in commits]
+    if ledger_files:
+        lines.append("git checkout HEAD -- "
+                     + " ".join(shlex.quote(p) for p in sorted(ledger_files)))
+    lines.append(f'git commit -m "revert: back out foundry iter {iter_n}"')
+    return tuple(lines)
+
+
+def _undo_reverse_check(diff_text: str, repo: object,
+                        excludes: Sequence[str]) -> "CmdResult":
+    """ONE `git apply -R --check` of `diff_text` against `repo`'s worktree.
+
+    `run_cmd` has no stdin, so the diff goes through a temp file created by
+    `tempfile` in the SYSTEM temp dir (never the repo or the state dir) and
+    removed in a `finally`. Same flags as `recoverable_landed`."""
+    fd, tmp = tempfile.mkstemp(prefix="foundry-undo-", suffix=".patch")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(diff_text)
+        flags = [f"--exclude={name}" for name in excludes]
+        return run_cmd(["git", "apply", "-R", "--check", *flags, tmp], cwd=repo)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def gather_undo_plan(cfg: ProductConfig, iter_n: int) -> UndoPlan:
+    """Build the back-out plan for iteration `iter_n`; NEVER raises.
+
+    Every git call goes through `run_cmd` by BARE name with `cwd=cfg.repo`:
+    one `git log`, then per tagged commit one `git show` and (unless the whole
+    iteration is ledger-only) one reverse-apply check. A ledger-only iteration
+    is NOTHING without any `git apply`, because git exits 0 on an all-excluded
+    patch and that would falsely read CLEAN. Any undecidable read is NOT-FOUND
+    (exit 2), never CLEAN."""
+    name = getattr(cfg, "name", "")
+
+    def not_found(reason: str, commits: tuple[tuple[str, str], ...] = ()) -> UndoPlan:
+        return UndoPlan(product=name, iter_n=iter_n, commits=commits,
+                        verdict="NOT-FOUND", detail=reason)
+
+    if not isinstance(iter_n, int) or isinstance(iter_n, bool) or iter_n < 1:
+        return not_found(f"--iter must be >= 1, got {iter_n}")
+    try:
+        repo = cfg.repo
+        log = run_cmd(["git", "log", "--format=%H %s"], cwd=repo)
+        if not log.ok:
+            first = (log.out or "").strip().splitlines()[:1]
+            return not_found("git log failed"
+                             + (f": {first[0]}" if first else ""))
+        commits = undo_tagged_commits(log.out, iter_n)
+        if not commits:
+            return not_found(f"no commit tagged (foundry iter {iter_n}) in the repo")
+        excludes = recoverable_ledger_excludes(cfg)
+        diffs: list[tuple[str, tuple[str, ...], str]] = []
+        all_paths: list[str] = []
+        for sha, _ in commits:
+            show = run_cmd(["git", "show", "--format=", "--binary", "--no-color", sha],
+                           cwd=repo)
+            if not show.ok:
+                return not_found(f"git show {sha[:7]} failed", commits)
+            paths = recoverable_patch_paths(show.out)
+            all_paths.extend(paths)
+            diffs.append((sha, undo_split_paths(paths, excludes)[0], show.out))
+        code, ledger = undo_split_paths(all_paths, excludes)
+        if not code:
+            return UndoPlan(product=name, iter_n=iter_n, commits=commits,
+                            ledger_files=ledger, verdict="NOTHING",
+                            detail=f"iter {iter_n} touched only ledger files; "
+                                   "there is no code to back out")
+        failed_parsed: set[str] = set()
+        failed_code: set[str] = set()
+        for _sha, commit_code, text in diffs:
+            check = _undo_reverse_check(text, repo, excludes)
+            if not check.ok:
+                failed_parsed.update(undo_conflict_paths(check.out))
+                failed_code.update(commit_code)
+        common = dict(product=name, iter_n=iter_n, commits=commits,
+                      code_files=code, ledger_files=ledger)
+        if failed_code:
+            conflicts = tuple(sorted(failed_parsed or failed_code))
+            return UndoPlan(**common, conflicts=conflicts, verdict="CONFLICT",
+                            detail=f"{len(conflicts)} file(s) block the reverse apply")
+        return UndoPlan(**common, verdict="CLEAN",
+                        commands=undo_commands(commits, ledger, iter_n),
+                        detail=f"the reverse of {len(commits)} commit(s) applies "
+                               "cleanly; ledger files stay at HEAD")
+    except Exception as exc:  # noqa: BLE001 -- the verb's contract is never-raise
+        return not_found(f"undo plan could not be computed: {type(exc).__name__}: {exc}")
+
+
+def _undo_report(plan: UndoPlan) -> list[str]:
+    """Human report lines: header, commits, file split, ONE verdict line, then
+    the commands (CLEAN) or the blocking files (CONFLICT), indented two spaces."""
+    lines = [f"undo ({plan.product}) iter {plan.iter_n}"]
+    lines.extend(f"commit: {sha[:7]} {subject}" for sha, subject in plan.commits)
+    lines.append(f"code: {', '.join(plan.code_files) or '(none)'}")
+    lines.append(f"ledger kept: {', '.join(plan.ledger_files) or '(none)'}")
+    tail = (f" -- {plan.detail}"
+            if plan.verdict in ("NOT-FOUND", "NOTHING") and plan.detail else "")
+    lines.append(f"verdict: {plan.verdict}{tail}")
+    body = plan.commands if plan.verdict == "CLEAN" else (
+        plan.conflicts if plan.verdict == "CONFLICT" else ())
+    lines.extend(f"  {item}" for item in body)
+    return lines
+
+
+def undo_plan_to_dict(plan: UndoPlan) -> dict:
+    """The `--json` document (PURE): fixed key set, lists not tuples."""
+    return {"product": plan.product, "iter": plan.iter_n,
+            "commits": [{"sha": sha, "subject": subject}
+                        for sha, subject in plan.commits],
+            "code_files": list(plan.code_files),
+            "ledger_files": list(plan.ledger_files),
+            "conflicts": list(plan.conflicts), "verdict": plan.verdict,
+            "commands": list(plan.commands), "detail": plan.detail}
+
+
+def undo_cli(cfg: ProductConfig, iter_n: int, as_json: bool = False) -> int:
+    """`foundry undo --iter N`: can iteration N's code be backed out, and how?
+    Exit 0 CLEAN / 1 CONFLICT / 2 NOT-FOUND or NOTHING.
+
+    WHY a plan and never an action: the human (or a later gate) runs the printed
+    commands; this verb only proves they would apply. Dormant: only `main()`
+    calls it; it writes no file, log line or event."""
+    plan = gather_undo_plan(cfg, iter_n)
+    if as_json:
+        print(json.dumps(undo_plan_to_dict(plan), indent=2))
+    else:
+        print("\n".join(_undo_report(plan)))
+    return plan.exit_code
+
+
+# --------------------------------------------------------------------------- #
 # Product-config linter (`foundry lint-config`) -- the CONFIG-validation
 # complement to `doctor`'s ENV validation (item 9) and `lint-spec`'s SPEC
 # validation (item 5).
@@ -32637,6 +32877,18 @@ def main(argv: list[str] | None = None) -> int:
                           "its `- iter N ` row and `- **iter N ` bullet")
     rck.add_argument("--json", action="store_true",
                      help="emit ONE JSON document; same 0/1/2 exit code")
+    # `undo` (iter 587) plans backing out ONE shipped iteration: its code is
+    # reverse-applied (`git apply -R --check`, read-only) with the ledger files
+    # excluded and kept. Dispatched BEFORE `load_config` through the mkdir-free
+    # `read_config`; writes nothing. Exit 0 CLEAN / 1 CONFLICT / 2 NOT-FOUND|NOTHING.
+    und = sub.add_parser("undo")
+    und.add_argument("--config", required=True,
+                     help="path to product JSON config")
+    und.add_argument("--iter", type=int, required=True, dest="iter_n",
+                     help="the shipped iteration N whose `(foundry iter N)` "
+                          "commits to back out")
+    und.add_argument("--json", action="store_true",
+                     help="emit ONE JSON document; same 0/1/2 exit code")
     # `stage-times` prints a read-only, offline per-(team,stage) attempt-DURATION
     # digest parsed from the shared `dispatcher.out` -- count / median / max /
     # timeouts(no-output attempts) -- and WARNs on any (team,stage) whose MEDIAN
@@ -33423,6 +33675,14 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError, TypeError) as exc:
             return _config_read_failure(args.cmd, args.config, exc)
         return record_check_cli(record_cfg, iter_n=args.iter_n, as_json=args.json)
+    if args.cmd == "undo":
+        # Dispatched BEFORE load_config, whose `state` mkdir would break this
+        # read-only plan's promise to write nothing.
+        try:
+            undo_cfg = read_config(args.config)
+        except (OSError, ValueError, TypeError) as exc:
+            return _config_read_failure(args.cmd, args.config, exc)
+        return undo_cli(undo_cfg, iter_n=args.iter_n, as_json=args.json)
     if args.cmd == "resumable":
         # Dispatched BEFORE load_config, whose `state` mkdir would manufacture the
         # very directory whose absence this verb must report as exit 2.

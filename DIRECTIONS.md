@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-587
+    lenses: narrative-and-docs, new-capability
+    - Candidate A1 -- pm_scout.md's heading contract matches what `parse_scout_candidates` records: "## Candidates I dropped ..." sections stop entering the decision log as considered candidates
+    - Candidate A2 -- the OPERATOR 2026-08-06 head bullet, which reaches every stage prompt, stops teaching the ship mechanics that iter 586 just corrected in roles/final.md
+    - Candidate A3 -- README's company-* roll-up ordinals stop contradicting the parser: #22 says "the 6th and LAST company-* member", #20 says "a family now 10 strong", and the parser registers 11
+    - Candidate B1 -- `foundry undo --config P --iter N [--json]`: a read-only plan for backing out ONE shipped iteration, which reverses its code and keeps its ledger records
+    - Candidate B2 -- `timing --cycle [--json]`: each iteration's begin-to-SHIPPED wall-clock, with held time shown separately, and a median/max footer naming the slowest iteration
+    - Candidate B3 -- `changelog --since Nd --markdown`: paste-ready weekly release notes grouped by commit prefix
+    winner: B1
+    ship: pending (not yet decided)
   iter-586
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- one fresh-interpreter `import foundry, dispatcher` probe per worker, not 308: a content-keyed memo in tests/conftest.py
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `history` / `company-history` call the RUNNING iteration `no-ship`, so every mid-shift report states one false outcome; label it `in-flight`
     - Candidate B3 -- README's company-* roll-up ordinals are stale: #22 says "the 6th and LAST company-* member" and #20 says "a family now 10 strong", while the parser registers 11 `company-*` verbs; derive the count and lock it
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 0b42b5f
   iter-585
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- item (q): the three scanner Company* roll-ups share ONE `render` + `_rollup` body, keyed by two class constants (verb, finding noun)
@@ -3160,4 +3170,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-317 scouted iterations
+318 scouted iterations
