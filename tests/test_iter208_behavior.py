@@ -70,7 +70,7 @@ CORE = "dormancy_claim_gaps"
 # helpers -- structural measurement only, never a source read for design
 # --------------------------------------------------------------------------
 def _module_ast(basename):
-    return ast.parse((REPO_ROOT / basename).read_text(encoding="utf-8"))
+    return foundry._oracle_parse((REPO_ROOT / basename).read_text(encoding="utf-8"))
 
 
 def _functions(tree):

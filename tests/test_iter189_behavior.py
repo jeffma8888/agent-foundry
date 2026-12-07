@@ -300,7 +300,7 @@ def test_b11_the_call_matcher_is_not_vacuous():
     assert "f" in resolved, resolved          # ast.Name  callee
     assert "g" in resolved, resolved          # ast.Attribute callee
     # (b) prove it returns NON-ZERO on the real module, so a zero is a fact not a bug
-    tree = ast.parse(_foundry_source())
+    tree = foundry._oracle_parse(_foundry_source())
     named = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _called_name(n)]
     assert len(named) > 500, len(named)
 
@@ -315,7 +315,7 @@ def test_b11_ship_decision_has_exactly_one_call_site_inside_run_iteration():
     iteration-192 gate lesson: a frozen-literal test must move when what it freezes
     grows, and the defect to hunt is an `==` becoming a weaker comparison).
     """
-    tree = ast.parse(_foundry_source())
+    tree = foundry._oracle_parse(_foundry_source())
     parents = _parents(tree)
     calls = [n for n in ast.walk(tree)
              if isinstance(n, ast.Call) and _called_name(n) == "ship_decision"]
@@ -334,7 +334,7 @@ def test_b11_ship_decision_type_is_constructed_only_inside_its_own_feature():
     calls to `ship_decision` ANYWHERE (above), and every `ShipDecision(...)` call is
     inside the feature's own scope.
     """
-    tree = ast.parse(_foundry_source())
+    tree = foundry._oracle_parse(_foundry_source())
     parents = _parents(tree)
     foreign = []
     internal = []
@@ -369,7 +369,7 @@ ORCHESTRATOR_FEATURE_NAMES = {
 def test_b11_live_orchestrators_spell_exactly_the_expected_feature_names():
     assert tuple(sorted(ORCHESTRATOR_FEATURE_NAMES)) == tuple(sorted(LIVE_ORCHESTRATORS))
     src = _foundry_source()
-    tree = ast.parse(src)
+    tree = foundry._oracle_parse(src)
     checked = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) \
@@ -421,7 +421,7 @@ def test_ac_signature_is_keyword_only_with_exactly_the_four_inputs():
 
 
 def test_ac_placed_after_the_parse_function_whose_output_it_consumes():
-    tree = ast.parse(_foundry_source())
+    tree = foundry._oracle_parse(_foundry_source())
     lines = {}
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):

@@ -413,6 +413,7 @@ in the archive.
 - iter 582 -- fix: history/company-history rollups add an `N no-ship` term so the terms sum to the total.
 - iter 583 -- fix: a non-object product config (`[]`, `"x"`, `null`) gets one-line `must hold a JSON object`.
 - iter 584 -- refactor: item (q) scan-family counts (15 copies in 4 Company* roll-ups) -> 4 `_company_scan_*` fns.
+- iter 585 -- speed: 7 test files route 53 full foundry.py parses through the iter-579 `_oracle_parse` memo.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

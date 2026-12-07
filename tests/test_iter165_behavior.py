@@ -109,7 +109,7 @@ def _tree(root: pathlib.Path) -> list[str]:
 
 def _bodies() -> dict[str, ast.FunctionDef]:
     """The eight FunctionDef nodes, parsed mechanically from foundry.py."""
-    tree = ast.parse(_SOURCE.read_text(encoding="utf-8"))
+    tree = foundry._oracle_parse(_SOURCE.read_text(encoding="utf-8"))
     wanted = {name for name, *_ in EIGHT}
     found: dict[str, ast.FunctionDef] = {}
     for node in tree.body:  # module level only -- these eight are module-level

@@ -1468,6 +1468,18 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 "tests/test_iter499_behavior.py",
                 "tests/test_iter505_behavior.py",
                 "tests/test_iter506_behavior.py",
+                # iter 585: SPEED-ONLY. Each file's bare `ast.parse(<foundry.py
+                # text>)` now calls iter 579's read-only `foundry._oracle_parse`
+                # memo (53 fresh 1.77 MB parses -> 1 across the seven files).
+                # Assertions unchanged; 325 also gains its allow_list witness.
+                # 201 is already a row above. `newest_ness_pin_sites` over each
+                # file is `()` at HEAD AND in the worktree.
+                "tests/test_iter165_behavior.py",
+                "tests/test_iter189_behavior.py",
+                "tests/test_iter208_behavior.py",
+                "tests/test_iter325_behavior.py",
+                "tests/test_iter514_behavior.py",
+                "tests/test_iter568_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the

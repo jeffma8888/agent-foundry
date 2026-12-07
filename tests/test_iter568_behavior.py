@@ -54,7 +54,7 @@ def _section(text):
 def test_eb1_functions_exist_and_are_module_level():
     assert callable(kinds_of), "foundry.notify_trigger_kinds missing"
     assert callable(gaps_of), "foundry.notify_doc_gaps missing"
-    tree = ast.parse(FOUNDRY_SRC)
+    tree = foundry._oracle_parse(FOUNDRY_SRC)
     top = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     assert {"notify_trigger_kinds", "notify_doc_gaps"} <= top
 
@@ -236,7 +236,7 @@ def test_eb4_agrees_with_independent_ast_count():
     # independent call-site count over the AST (not grep: docstrings mention the call)
     n = 0
     for src in (FOUNDRY_SRC, DISPATCHER_SRC):
-        for node in ast.walk(ast.parse(src)):
+        for node in ast.walk(foundry._oracle_parse(src)):
             if isinstance(node, ast.Call):
                 f = node.func
                 name = f.id if isinstance(f, ast.Name) else getattr(f, "attr", None)
@@ -350,7 +350,7 @@ def test_dormant_zero_call_sites_in_pipeline():
     for name in ("notify_trigger_kinds", "notify_doc_gaps"):
         for src in (FOUNDRY_SRC, DISPATCHER_SRC):
             calls = [
-                n for n in ast.walk(ast.parse(src))
+                n for n in ast.walk(foundry._oracle_parse(src))
                 if isinstance(n, ast.Call)
                 and (getattr(n.func, "id", None) == name
                      or getattr(n.func, "attr", None) == name)

@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-585
+    lenses: simplification-and-deletion, performance-and-throughput
+    - Candidate A1 -- item (q): the three scanner Company* roll-ups share ONE `render` + `_rollup` body, keyed by two class constants (verb, finding noun)
+    - Candidate A2 -- the five remaining hand-copied per-product `--json` printer bodies route through the shipped `_thin_gather_cli`
+    - Candidate A3 -- item (q) declared remainder: `exit_code` x2 (CompanyStatus, CompanyStops) and `total` x3 (CompanyHistory, CompanyTiming, CompanyEvents) fold onto 2 module fns
+    - Candidate B1 -- cut the suite's two costliest nested-pytest spawners (test_iter502 31.2 CPU-s, test_iter511 15.6 CPU-s), the biggest single cost centre in the suite
+    - Candidate B2 -- the suite parses the 33k-line foundry.py 129 times (73.8 CPU-s). Route its top callers through the iter-579 memo so it is about one parse per worker
+    - Candidate B3 -- run the two PM scout seats concurrently behind a default-off `parallel_scouts` flag (scout phase is 361-890 s of each ~1200-2000 s iteration)
+    winner: B2
+    ship: pending (not yet decided)
   iter-584
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- `company-status` flags enabled teams the running dispatcher never loaded (and loaded teams since removed), read from the `dispatcher up; N team(s): a, b` banner it already writes
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- delete 160 of the 161 per-iteration `import foundry, dispatcher` subprocess probe tests, keeping ONE canonical fresh-interpreter probe
     - Candidate B3 -- item (q) small bite: the attention-first `exit_code` (CompanyStatus, CompanyStops) and the summed `total` (CompanyHistory, CompanyTiming, CompanyEvents) collapse onto 2 module-level fns
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED 078340f
   iter-583
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- a product config whose top level is not a JSON object gets the one-line "must hold a JSON object" error that its overlay already gets, not a raw AttributeError traceback in 30 verbs
@@ -3140,4 +3150,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-315 scouted iterations
+316 scouted iterations

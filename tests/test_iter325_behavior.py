@@ -337,7 +337,7 @@ def _called_names(tree: ast.AST, func_name: str) -> set[str]:
 @pytest.mark.parametrize("live", [
     "run_iteration", "run_stage", "build_prompt", "postrelease_step"])
 def test_b09_no_live_pipeline_function_reaches_the_new_names(live):
-    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    tree = foundry._oracle_parse(SOURCE.read_text(encoding="utf-8"))
     names = _called_names(tree, live)
     for new in NEW_NAMES:
         assert new not in names, (
@@ -361,7 +361,7 @@ def test_b09_both_modules_still_import():
 
 def test_b09_only_the_verb_dispatch_calls_the_cli():
     """`leak_check_cli`'s only call site in foundry.py is main()'s dispatch."""
-    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    tree = foundry._oracle_parse(SOURCE.read_text(encoding="utf-8"))
     callers = set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -673,3 +673,13 @@ def test_t11_returncode_field_is_reported_as_given_not_invented(
         assert doc["returncode"] == seam[1], (
             f"returncode must be echoed verbatim, got {doc['returncode']!r} "
             f"for seam {seam!r}")
+
+
+def test_iter585_this_module_is_on_the_b15_allow_list():
+    """iter 585 edited this shipped module (its foundry.py parses go through the
+    `_oracle_parse` memo), so it is status `M` in the shipping tree and the b15
+    brake needs its allow-list row."""
+    text = (_ROOT / "tests" / "test_iter204_behavior.py").read_text(encoding="utf-8")
+    mine = "tests/test_iter325_behavior.py"
+    assert mine in text, \
+        f"{mine} must be allow-listed or the gate's `git add -A` reds iter 204's b15"

@@ -143,7 +143,7 @@ def test_b1_core_is_positionally_callable_and_returns_str_or_none():
 
 def test_b1_core_is_defined_at_module_level_in_the_source_not_nested():
     """A nested definition would not be a shared single site."""
-    tree = ast.parse((REPO_ROOT / "foundry.py").read_text(encoding="utf-8"))
+    tree = foundry._oracle_parse((REPO_ROOT / "foundry.py").read_text(encoding="utf-8"))
     top = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     assert CORE in top
 
@@ -424,7 +424,7 @@ def test_b7_the_three_channels_use_three_distinct_pairs(monkeypatch):
 # behavior 9 -- the collapse brake: one statement per parser body after the docstring
 # --------------------------------------------------------------------------
 def _parser_bodies():
-    tree = ast.parse((REPO_ROOT / "foundry.py").read_text(encoding="utf-8"))
+    tree = foundry._oracle_parse((REPO_ROOT / "foundry.py").read_text(encoding="utf-8"))
     out = {}
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

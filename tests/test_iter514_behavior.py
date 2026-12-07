@@ -20,10 +20,13 @@ from __future__ import annotations
 import ast
 import pathlib
 import re
+import sys
 
 import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_ROOT))
+import foundry  # noqa: E402  (its size-gated _oracle_parse memo)
 
 DENIALS = ("ZERO call site", "DORMANT this iter", "DORMANT executor", "no orchestrator")
 # machine-path prefixes, assembled so this file itself carries no banned token
@@ -46,7 +49,7 @@ def _excluded(name: str) -> bool:
 
 
 def _module_functions(src: str) -> dict[str, ast.AST]:
-    tree = ast.parse(src)
+    tree = foundry._oracle_parse(src)
     return {n.name: n for n in tree.body
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
