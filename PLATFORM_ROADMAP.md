@@ -44,7 +44,7 @@ authorises the retry, plus the dispatcher restart that lesson demands). Scout A'
 (l) SHIPPED iter 160 -- detail in the archive.
 (o) OPEN and the PREREQUISITE for any dispatcher-side change -- re-scope the 26 control-path freeze guards to an AST/symbol invariant; TEST-OWNED, own iteration. Detail in the archive.
 (p) SHIPPED iters 169/174/175 -- detail in the archive.
-(q) OPEN -- 163 redundant declared lines remain in the 11 Company* roll-ups (iter 530 AST census); ONE subset group per iteration behind golden output, never a blanket collapse. Detail in the archive.
+(q) OPEN -- iter 584 folds the scan-family count group (15 copies); the exit_code x2 + total x3 groups remain (iter 530 AST census); ONE subset group per iteration behind golden output, never a blanket collapse. Detail in the archive.
 (r) DE-LISTED (iter 154) -- detail in the archive; do NOT re-propose.
 (s) OPEN -- a repo-wide guard over tests/ banning ambient-tree COUNT preconditions (the iter-154 post-release break); owes two-sided calibration. Detail in the archive.
 (t) SHIPPED iter 156 -- detail in the archive.
@@ -412,6 +412,7 @@ in the archive.
 - iter 581 -- feat: `history --since Nd|DATE` windows the outcome ledger by each iteration's begin event.
 - iter 582 -- fix: history/company-history rollups add an `N no-ship` term so the terms sum to the total.
 - iter 583 -- fix: a non-object product config (`[]`, `"x"`, `null`) gets one-line `must hold a JSON object`.
+- iter 584 -- refactor: item (q) scan-family counts (15 copies in 4 Company* roll-ups) -> 4 `_company_scan_*` fns.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-584
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- `company-status` flags enabled teams the running dispatcher never loaded (and loaded teams since removed), read from the `dispatcher up; N team(s): a, b` banner it already writes
+    - Candidate A2 -- `new-product`'s "Next steps" runs `preflight` before `once`, and step 4 says a running dispatcher loads `work_items` only at launch (re-pitch of 583 B3)
+    - Candidate A3 -- `once` (and `run`) print a single-brain WARN on stderr when a dispatcher is already running, so the manual launch path consults the check it skips today
+    - Candidate B1 -- item (q) next bite: the scan-family count properties (`files_scanned` x4, `total_findings` x4, `n_flagged` x4, `total_parse_errors` x3) collapse onto 4 module-level `_company_scan_*` fns assigned as `x = property(_fn)`
+    - Candidate B2 -- delete 160 of the 161 per-iteration `import foundry, dispatcher` subprocess probe tests, keeping ONE canonical fresh-interpreter probe
+    - Candidate B3 -- item (q) small bite: the attention-first `exit_code` (CompanyStatus, CompanyStops) and the summed `total` (CompanyHistory, CompanyTiming, CompanyEvents) collapse onto 2 module-level fns
+    winner: B1
+    ship: pending (not yet decided)
   iter-583
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- a product config whose top level is not a JSON object gets the one-line "must hold a JSON object" error that its overlay already gets, not a raw AttributeError traceback in 30 verbs
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- pm_scout.md and pm.md cite `directions --topic TERM` beside `--limit 12`, so a topic that lost more than 12 iterations ago is checked before it is re-pitched
     - Candidate B3 -- `new-product`'s "Next steps" block puts `preflight --config <path>` before `once`, and says a running dispatcher reads `work_items` only at launch
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 576f88c
   iter-582
     lenses: new-capability, hardening/DX
     - Candidate A1 -- `company-history --since Nd|YYYY-MM-DD [--json]`: the fleet-wide weekly outcome scoreboard
@@ -3130,4 +3140,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-314 scouted iterations
+315 scouted iterations

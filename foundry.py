@@ -14320,6 +14320,69 @@ def _company_scan_to_dict(rollup: CompanyRollupCounts) -> dict:
     }
 
 
+def _company_scan_files_scanned(rollup: CompanyRollupCounts) -> int:
+    """Company files scanned = the SUM of every gathered product's `files_scanned`
+    (item (q)).
+
+    ONE body for the four SCAN roll-ups (`CompanyWeakTests`,
+    `CompanyConstantAsserts`, `CompanySkippedTests`, `CompanyTestQuality`), each
+    of which assigns it in its OWN class body as
+    `files_scanned = property(_company_scan_files_scanned)` (the iter 207
+    `exit_code` precedent). It replaces four AST-identical hand-copies: four
+    copies of one sum means a fix can land in three and the drift is invisible.
+    For the composite, each product's files-scanned equals its weak sub-scan's
+    count, because all three lenses walk the identical file set.
+    """
+    return sum(p.files_scanned for p in rollup.products)
+
+
+def _company_scan_total_findings(rollup: CompanyRollupCounts) -> int:
+    """Company findings = the SUM of every gathered product's `total_findings`
+    (item (q)).
+
+    ONE body for the four SCAN roll-ups, each assigning it as
+    `total_findings = property(_company_scan_total_findings)`; it replaces four
+    AST-identical hand-copies. For the three single-lens scanners this is the
+    company count of assertion-free / constant-assert / always-skipped tests.
+    For `CompanyTestQuality` each per-product `total_findings` is ALREADY
+    category-weighted (a test flagged by two lenses counts once per category --
+    see that class's OVERLAP note), so the company total INHERITS that
+    weighting: it is a company-wide per-CATEGORY triage total,
+    NOT a de-duplicated distinct-test count.
+    """
+    return sum(p.total_findings for p in rollup.products)
+
+
+def _company_scan_n_flagged(rollup: CompanyRollupCounts) -> int:
+    """How many GATHERED products have a finding OR a parse error (item (q)).
+
+    The per-product "scanned but not clean" signal, so an operator sees "how
+    many teams need looking at" without expanding the breakdown. ONE body for
+    the four SCAN roll-ups, each assigning it as
+    `n_flagged = property(_company_scan_n_flagged)`; it replaces four
+    AST-identical hand-copies. A product with zero findings but a non-empty
+    `parse_errors` IS flagged: a file that would not parse is unscanned code.
+    """
+    return sum(1 for p in rollup.products
+               if p.total_findings > 0 or p.parse_errors)
+
+
+def _company_scan_total_parse_errors(rollup: CompanyRollupCounts) -> int:
+    """Company parse errors = the SUM of every product's own `len(parse_errors)`
+    (files that would not parse / read anywhere) (item (q)).
+
+    ONE body for `CompanyWeakTests`, `CompanyConstantAsserts` and
+    `CompanySkippedTests`, each assigning it as
+    `total_parse_errors = property(_company_scan_total_parse_errors)`; it
+    replaces three AST-identical hand-copies. `CompanyTestQuality` keeps its OWN
+    body, because it sums each product's `total_parse_errors` (the deduped
+    `(file, message)` union across three lenses) rather than a list length.
+    Stays module-level, like `_company_scan_verdict`, because iter 153 pins the
+    `CompanyRollupCounts` mixin's property set to exactly the three counts.
+    """
+    return sum(len(p.parse_errors) for p in rollup.products)
+
+
 @dataclasses.dataclass(frozen=True)
 class CompanyStatus(CompanyRollupCounts):
     """A one-shot COMPANY-wide health roll-up across a dispatch config (item 30).
@@ -24789,31 +24852,13 @@ class CompanyWeakTests(CompanyRollupCounts):
     disabled: tuple[str, ...]
     errors: tuple[tuple[str, str], ...]
 
-    @property
-    def files_scanned(self) -> int:
-        """Company files scanned = the SUM of every gathered product's
-        `files_scanned`."""
-        return sum(p.files_scanned for p in self.products)
+    files_scanned = property(_company_scan_files_scanned)
 
-    @property
-    def total_findings(self) -> int:
-        """Company assertion-free tests = the SUM of every product's
-        `total_findings`."""
-        return sum(p.total_findings for p in self.products)
+    total_findings = property(_company_scan_total_findings)
 
-    @property
-    def total_parse_errors(self) -> int:
-        """Company parse errors = the SUM of every product's own
-        `len(parse_errors)` (files that would not parse / read anywhere)."""
-        return sum(len(p.parse_errors) for p in self.products)
+    total_parse_errors = property(_company_scan_total_parse_errors)
 
-    @property
-    def n_flagged(self) -> int:
-        """How many GATHERED products have a finding OR a parse error -- the
-        per-product "scanned but not clean" signal, so an operator sees "how many
-        teams need looking at" without expanding the breakdown."""
-        return sum(1 for p in self.products
-                   if p.total_findings > 0 or p.parse_errors)
+    n_flagged = property(_company_scan_n_flagged)
 
     exit_code = property(_company_findings_exit_code)
 
@@ -24965,31 +25010,13 @@ class CompanyConstantAsserts(CompanyRollupCounts):
     disabled: tuple[str, ...]
     errors: tuple[tuple[str, str], ...]
 
-    @property
-    def files_scanned(self) -> int:
-        """Company files scanned = the SUM of every gathered product's
-        `files_scanned`."""
-        return sum(p.files_scanned for p in self.products)
+    files_scanned = property(_company_scan_files_scanned)
 
-    @property
-    def total_findings(self) -> int:
-        """Company constant-assert tests = the SUM of every product's
-        `total_findings`."""
-        return sum(p.total_findings for p in self.products)
+    total_findings = property(_company_scan_total_findings)
 
-    @property
-    def total_parse_errors(self) -> int:
-        """Company parse errors = the SUM of every product's own
-        `len(parse_errors)` (files that would not parse / read anywhere)."""
-        return sum(len(p.parse_errors) for p in self.products)
+    total_parse_errors = property(_company_scan_total_parse_errors)
 
-    @property
-    def n_flagged(self) -> int:
-        """How many GATHERED products have a finding OR a parse error -- the
-        per-product "scanned but not clean" signal, so an operator sees "how many
-        teams need looking at" without expanding the breakdown."""
-        return sum(1 for p in self.products
-                   if p.total_findings > 0 or p.parse_errors)
+    n_flagged = property(_company_scan_n_flagged)
 
     exit_code = property(_company_findings_exit_code)
 
@@ -25157,31 +25184,13 @@ class CompanySkippedTests(CompanyRollupCounts):
     disabled: tuple[str, ...]
     errors: tuple[tuple[str, str], ...]
 
-    @property
-    def files_scanned(self) -> int:
-        """Company files scanned = the SUM of every gathered product's
-        `files_scanned`."""
-        return sum(p.files_scanned for p in self.products)
+    files_scanned = property(_company_scan_files_scanned)
 
-    @property
-    def total_findings(self) -> int:
-        """Company always-skipped tests = the SUM of every product's
-        `total_findings`."""
-        return sum(p.total_findings for p in self.products)
+    total_findings = property(_company_scan_total_findings)
 
-    @property
-    def total_parse_errors(self) -> int:
-        """Company parse errors = the SUM of every product's own
-        `len(parse_errors)` (files that would not parse / read anywhere)."""
-        return sum(len(p.parse_errors) for p in self.products)
+    total_parse_errors = property(_company_scan_total_parse_errors)
 
-    @property
-    def n_flagged(self) -> int:
-        """How many GATHERED products have a finding OR a parse error -- the
-        per-product "scanned but not clean" signal, so an operator sees "how many
-        teams need looking at" without expanding the breakdown."""
-        return sum(1 for p in self.products
-                   if p.total_findings > 0 or p.parse_errors)
+    n_flagged = property(_company_scan_n_flagged)
 
     exit_code = property(_company_findings_exit_code)
 
@@ -25371,12 +25380,7 @@ class CompanyTestQuality(CompanyRollupCounts):
     disabled: tuple[str, ...]
     errors: tuple[tuple[str, str], ...]
 
-    @property
-    def files_scanned(self) -> int:
-        """Company files scanned = the SUM of every gathered product's
-        `files_scanned` (each product's composite files-scanned == its weak
-        sub-scan's count, all three lenses walking the identical set)."""
-        return sum(p.files_scanned for p in self.products)
+    files_scanned = property(_company_scan_files_scanned)
 
     @property
     def total_weak_findings(self) -> int:
@@ -25396,16 +25400,7 @@ class CompanyTestQuality(CompanyRollupCounts):
         `skipped_findings`."""
         return sum(p.skipped_findings for p in self.products)
 
-    @property
-    def total_findings(self) -> int:
-        """Company quality findings = the SUM of every product's category-weighted
-        `total_findings`.
-
-        Each per-product `total_findings` is ALREADY category-weighted (a test
-        flagged by two lenses counts once per category -- see the class OVERLAP
-        note), so this company total INHERITS that weighting: it is a company-wide
-        per-CATEGORY triage total, NOT a de-duplicated distinct-test count."""
-        return sum(p.total_findings for p in self.products)
+    total_findings = property(_company_scan_total_findings)
 
     @property
     def total_parse_errors(self) -> int:
@@ -25414,13 +25409,7 @@ class CompanyTestQuality(CompanyRollupCounts):
         product across its three lenses)."""
         return sum(p.total_parse_errors for p in self.products)
 
-    @property
-    def n_flagged(self) -> int:
-        """How many GATHERED products have a finding OR a parse error -- the
-        per-product "scanned but not clean" signal, so an operator sees "how many
-        teams need looking at" without expanding the breakdown."""
-        return sum(1 for p in self.products
-                   if p.total_findings > 0 or p.parse_errors)
+    n_flagged = property(_company_scan_n_flagged)
 
     exit_code = property(_company_findings_exit_code)
 
