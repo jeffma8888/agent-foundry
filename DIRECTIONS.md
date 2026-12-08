@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-591
+    lenses: simplification-and-deletion, performance-and-throughput
+    - Candidate A1 -- undo's reverse-apply check feeds the diff to `git apply` on stdin: delete the one temp patch file, its `finally`/unlink cleanup, and the tempdir-census oracles that exist only to police that file
+    - Candidate A2 -- RescueRow, RescueSummary and LossSummary share ONE `_rescue_rate`, `_kill_rate` and `_lost_exit_code`, assigned as `x = property(_fn)`
+    - Candidate A3 -- `undo_commands` loses its `repo=None` branch: one recipe shape (`git -C <repo>`), not two
+    - Candidate B1 -- the suite's ~211 fresh-interpreter import probes share ONE memoized probe per worker (keyed on the sources' sha256) instead of spawning a new interpreter per test
+    - Candidate B2 -- test_iter574's reference walk reads every roadmap blob with ONE `git cat-file --batch` instead of one `git show sha:PLATFORM_ROADMAP.md` per commit (its cost grows with every shipped iteration)
+    - Candidate B3 -- re-pitch with new numbers: test_iter511 b6, the suite's #1 slowest test (12.05 s nested whole-suite `--collect-only`), reads the drop count from the OUTER session's own collection when that session collected the whole tree, and spawns the nested pytest only on scoped runs
+    winner: B2
+    ship: pending (not yet decided)
   iter-590
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- (OPERATOR pin 2026-12-08) re-land iter 589's cwd-proof `undo` recipe (`state/iter-589/final.retry-tree.patch`) plus the test_iter588 b7 private-tempdir scoping, with the ledger rows renumbered to iter 590
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- undo's reverse-apply check feeds the diff on stdin: delete the temp patch file, its `finally`/unlink cleanup and the temp-file pins (the flake class that reverted 589)
     - Candidate B3 -- the rescues/losses roll-ups share ONE `_rescue_rate`, `_kill_rate` and `_lost_exit_code`, assigned as `x = property(_fn)` on RescueRow, RescueSummary and LossSummary
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED dd26f5d
   iter-589
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- (OPERATOR pin 2026-12-08) undo's printed CLEAN recipe is cwd-proof: every line pinned with `git -C <repo>`
@@ -3200,4 +3210,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-321 scouted iterations
+322 scouted iterations

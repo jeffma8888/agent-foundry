@@ -1488,6 +1488,10 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # file is `()` at HEAD AND in the worktree. iter 589 ALSO edits
                 # it: the same six pins take the `git -C <repo>` strings.
                 "tests/test_iter587_behavior.py",
+                # iter 591: test-only speed-up. `_reference_walk` reads every
+                # roadmap blob with ONE `git cat-file --batch`; EB2's oracle and
+                # its assertions are unchanged.
+                "tests/test_iter574_behavior.py",
                 # iter 589: FORCED re-pin (OPERATOR 2026-12-08). The CLEAN
                 # recipe pins every `git` as `git -C <abs repo>`, so b3/b4/b5
                 # plan against the clone they execute in, and their

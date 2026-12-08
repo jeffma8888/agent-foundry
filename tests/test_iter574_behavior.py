@@ -76,6 +76,49 @@ def _has_row(text: str | None, row: str) -> bool:
 _WALK_CACHE: dict = {}
 
 
+def _parse_cat_file_batch(raw: bytes, count: int) -> list[str | None] | None:
+    """Pure: split `git cat-file --batch` stdout into `count` texts, in order.
+
+    `<oid> blob <size>\\n<size bytes>\\n` -> the decoded blob; `<obj> missing\\n`
+    -> None.  Returns None (never raises) on a short, truncated or mis-framed
+    stream, or on trailing bytes after the last record.
+    """
+    blobs: list[str | None] = []
+    i = 0
+    try:
+        for _ in range(count):
+            j = raw.index(b"\n", i)
+            head, i = raw[i:j].decode("utf-8", "replace"), j + 1
+            if head.endswith(" missing"):
+                blobs.append(None)
+                continue
+            size = int(head.split()[2])
+            if raw[i + size:i + size + 1] != b"\n":
+                return None
+            blobs.append(raw[i:i + size].decode("utf-8", "replace"))
+            i += size + 1
+    except (ValueError, IndexError):
+        return None
+    return blobs if i == len(raw) else None
+
+
+def _batch_blobs(shas: list[str], path: str) -> list[str | None] | None:
+    """Every `<sha>:<path>` blob from ONE `git cat-file --batch` spawn, or None.
+
+    WHY: a per-sha `git show` walk costs one spawn per shipped iteration and
+    grows forever; one batch read keeps the oracle O(1) in spawns.
+    """
+    req = "".join("%s:%s\n" % (sha, path) for sha in shas).encode()
+    try:
+        proc = subprocess.run(["git", "-C", str(_ROOT), "cat-file", "--batch"],
+                              input=req, capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return _parse_cat_file_batch(proc.stdout, len(shas))
+
+
 def _reference_walk(row: str):
     """Restated spec walk: newest-first file history; leading run carrying the row."""
     if row in _WALK_CACHE:
@@ -84,9 +127,12 @@ def _reference_walk(row: str):
     result = None
     if out and out.split():
         shas = out.split()
+        blobs = _batch_blobs(shas, PATH)
+        # Fail CLOSED: a git or framing fault is RED, never a vacuous skip.
+        assert blobs is not None and len(blobs) == len(shas), \
+            "cat-file --batch read %r blobs for %d shas" % (blobs and len(blobs), len(shas))
         introduced = None
-        for sha in shas:
-            blob = _git("show", "%s:%s" % (sha, PATH))
+        for sha, blob in zip(shas, blobs):
             if _has_row(blob, row):
                 introduced = sha
                 continue
