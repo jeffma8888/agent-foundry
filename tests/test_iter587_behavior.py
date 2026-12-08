@@ -307,8 +307,8 @@ def test_b6_clean_with_ledger_exact_commands(tmp_path, monkeypatch):
     assert plan.verdict == "CLEAN" and plan.conflicts == ()
     assert plan.code_files == ("a.py",) and plan.ledger_files == ("DIRECTIONS.md",)
     assert plan.commands == (
-        f"git revert --no-commit {SHA_A}",
-        "git checkout HEAD -- DIRECTIONS.md",
+        f"git show --format= --binary --no-color {SHA_A} | git apply -R --index"
+        " --exclude=DIRECTIONS.md",
         'git commit -m "revert: back out foundry iter 2"',
     )
 
@@ -318,8 +318,9 @@ def test_b6_clean_without_ledger_no_checkout(tmp_path, monkeypatch):
     monkeypatch.setattr(foundry, "run_cmd", fake)
     plan = foundry.gather_undo_plan(_cfg(tmp_path), 2)
     assert plan.verdict == "CLEAN" and plan.ledger_files == ()
-    assert plan.commands == (f"git revert --no-commit {SHA_A}",
-                             'git commit -m "revert: back out foundry iter 2"')
+    assert plan.commands == (
+        f"git show --format= --binary --no-color {SHA_A} | git apply -R --index",
+        'git commit -m "revert: back out foundry iter 2"')
     assert not any(c.startswith("git checkout") for c in plan.commands)
 
 
@@ -333,9 +334,10 @@ def test_b6_two_commits_newest_first(tmp_path, monkeypatch):
     assert [s for s, _ in plan.commits] == [SHA_B, SHA_A]
     assert plan.code_files == ("a.py", "b.py")
     assert plan.commands == (
-        f"git revert --no-commit {SHA_B}",
-        f"git revert --no-commit {SHA_A}",
-        "git checkout HEAD -- DIRECTIONS.md",
+        f"git show --format= --binary --no-color {SHA_B} | git apply -R --index"
+        " --exclude=DIRECTIONS.md",
+        f"git show --format= --binary --no-color {SHA_A} | git apply -R --index"
+        " --exclude=DIRECTIONS.md",
         'git commit -m "revert: back out foundry iter 7"',
     )
 
@@ -415,8 +417,8 @@ def test_b8_text_report_clean(tmp_path, monkeypatch):
     vi = [i for i, l in enumerate(lines) if l.startswith("verdict: ")]
     assert len(vi) == 1 and lines[vi[0]].startswith("verdict: CLEAN")
     after = [l for l in lines[vi[0] + 1:] if l.strip()]
-    assert after == [f"  git revert --no-commit {SHA_A}",
-                     "  git checkout HEAD -- DIRECTIONS.md",
+    assert after == [f"  git show --format= --binary --no-color {SHA_A} | git apply -R --index"
+                     " --exclude=DIRECTIONS.md",
                      '  git commit -m "revert: back out foundry iter 2"']
 
 
@@ -465,7 +467,8 @@ def test_b9_json(tmp_path, monkeypatch, case):
         assert doc["commits"] == [{"sha": SHA_A, "subject": "feat: x (foundry iter 2)"}]
         assert doc["code_files"] == ["a.py"] and doc["ledger_files"] == ["DIRECTIONS.md"]
     if case == "clean":
-        assert doc["commands"][0] == f"git revert --no-commit {SHA_A}"
+        assert doc["commands"][0] == (f"git show --format= --binary --no-color {SHA_A}"
+                                      " | git apply -R --index --exclude=DIRECTIONS.md")
     if case == "conflict":
         assert doc["conflicts"] == ["a.py"] and doc["commands"] == []
 
@@ -508,7 +511,8 @@ def test_b10_real_git_clean_then_conflict(tmp_path):
     assert "verdict: CLEAN" in out
     assert "ledger kept: DIRECTIONS.md" in out.splitlines()
     assert "code: a.py" in out.splitlines()
-    assert f"  git revert --no-commit {sha2}" in out.splitlines()
+    assert (f"  git show --format= --binary --no-color {sha2} | git apply -R --index"
+            " --exclude=DIRECTIONS.md") in out.splitlines()
     assert _snapshot(repo) == before
     assert not (tmp_path / "work").exists(), "undo created the state dir"
 

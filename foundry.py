@@ -4904,7 +4904,10 @@ def record_check_cli(cfg: ProductConfig, iter_n: int | None = None,
 # them would DELETE ledger rows the `roadmap_ledger_gaps` brake keys on. So the
 # plan reverses the iteration's CODE and keeps its ledger records: the same
 # `recoverable_ledger_excludes` names and `git apply -R --check` probe that
-# `recoverable_landed` uses, pointed at the shipped commits. Dormant: only
+# `recoverable_landed` uses, pointed at the shipped commits. The CLEAN recipe
+# (iter 588) is one `git show <sha> | git apply -R --index --exclude=<ledger>`
+# line per commit, never `git revert`, so no ledger conflict can arise and the
+# printed lines run as one `sh -e` script. Dormant: only
 # `main()` calls it; it writes, commits and pushes nothing (the one temp patch
 # file lives in the system temp dir and is removed in a `finally`).
 # --------------------------------------------------------------------------- #
@@ -4997,14 +5000,21 @@ def undo_tagged_commits(log_text: object, iter_n: int) -> tuple[tuple[str, str],
 
 def undo_commands(commits: Sequence[tuple[str, str]], ledger_files: Sequence[str],
                   iter_n: int) -> tuple[str, ...]:
-    """The CLEAN recipe (PURE): revert each commit newest first without
-    committing, restore the ledger files to HEAD so their rows survive, then ONE
-    commit whose message carries no `(foundry iter N)` tag -- so the back-out is
-    never counted as a ship of N."""
-    lines = [f"git revert --no-commit {sha}" for sha, _ in commits]
-    if ledger_files:
-        lines.append("git checkout HEAD -- "
-                     + " ".join(shlex.quote(p) for p in sorted(ledger_files)))
+    """The CLEAN recipe (PURE): reverse-apply each commit's diff to the index
+    and worktree, newest first, with the ledger files EXCLUDED, then ONE commit
+    whose message carries no `(foundry iter N)` tag -- so the back-out is never
+    counted as a ship of N.
+
+    WHY `git apply -R --index` and not `git revert --no-commit` (iter 588): for
+    an OLDER ship, later iterations appended to its ledger files, so a revert
+    exits 1 with those files unmerged and a `sh -e` script stops at line 1.
+    Excluding them means they are never touched -- no conflict, no
+    `git checkout` cleanup line, no REVERT_HEAD -- and every printed line exits
+    0 in order. A bad sha fails closed: `git show` prints nothing and
+    `git apply` exits non-zero on the empty input."""
+    excludes = "".join(f" --exclude={shlex.quote(p)}" for p in sorted(ledger_files))
+    lines = [f"git show --format= --binary --no-color {sha} | git apply -R --index{excludes}"
+             for sha, _ in commits]
     lines.append(f'git commit -m "revert: back out foundry iter {iter_n}"')
     return tuple(lines)
 

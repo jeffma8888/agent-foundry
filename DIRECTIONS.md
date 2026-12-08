@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-588
+    lenses: new-capability, hardening/DX
+    - Candidate A1 -- (OPERATOR pin 2026-12-07) `undo --iter N` prints a CLEAN recipe whose every line exits 0: one `git show <sha> | git apply -R --index --exclude=<ledger>...` line per commit, then the commit
+    - Candidate A2 -- `undo --iter N` on CONFLICT names the first later iteration that built on N's code (`blocked-by: iter 561`)
+    - Candidate A3 -- a weekly goal that lapses by itself: optional `goal_until` (YYYY-MM-DD) makes `goal_line` render nothing after that date, and `lint-config` warns `goal expired on <date>`
+    - Candidate B1 -- (OPERATOR pin 2026-12-07, listed first per the card) undo's CLEAN recipe exits 0 at every printed line, and as one `sh -e` script, for an OLDER ship
+    - Candidate B2 -- undo stops reading a dirty worktree as CLEAN or CONFLICT: a `git status --porcelain --untracked-files=no` probe gives verdict `DIRTY` (exit 2, dirty paths listed, no commands), and every CLEAN recipe starts with the fail-closed guard `git diff --quiet HEAD --`
+    - Candidate B3 -- undo recognises its own finished back-out: when `git log` already holds `revert: back out foundry iter N` (newer than N's commits), the verdict is `UNDONE` (exit 2) naming that sha, not a 10-file CONFLICT
+    winner: A1
+    ship: pending (not yet decided)
   iter-587
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- pm_scout.md's heading contract matches what `parse_scout_candidates` records: "## Candidates I dropped ..." sections stop entering the decision log as considered candidates
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `timing --cycle [--json]`: each iteration's begin-to-SHIPPED wall-clock, with held time shown separately, and a median/max footer naming the slowest iteration
     - Candidate B3 -- `changelog --since Nd --markdown`: paste-ready weekly release notes grouped by commit prefix
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED f947f99
   iter-586
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- one fresh-interpreter `import foundry, dispatcher` probe per worker, not 308: a content-keyed memo in tests/conftest.py
@@ -3170,4 +3180,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-318 scouted iterations
+319 scouted iterations
