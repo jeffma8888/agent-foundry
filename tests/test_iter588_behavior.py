@@ -129,6 +129,22 @@ def _blob(repo, rev, path):
     return r.stdout
 
 
+def _pinned(template, repo):
+    """`template` with every `git ` token pinned as `git -C <abs repo> ` (iter 589)."""
+    return template.replace("git ", f"git -C {shlex.quote(os.path.abspath(os.fspath(repo)))} ")
+
+
+def _plan_in(tmp_path, clone, n):
+    """Run `undo` against the CLONE the recipe will execute in: since iter 589
+    the recipe names its repo, so planning on the original would act on it."""
+    cfg_dir = tmp_path / f"{clone.name}-cfg"
+    cfg_dir.mkdir()
+    code, out, err = _undo(_setup(cfg_dir, clone), n)
+    assert code == 0, out + err
+    assert "verdict: CLEAN" in out
+    return _recipe(out)
+
+
 def _assert_clean_end(repo):
     assert not (repo / ".git" / "REVERT_HEAD").exists()
     assert _g(repo, "status", "--porcelain") == ""
@@ -201,14 +217,15 @@ def test_b3_older_ship_each_line_exit0_and_sh_e_end_state(tmp_path):
     code, out, err = _undo(cfgp, 2)
     assert code == 0, out + err
     assert "verdict: CLEAN" in out
-    cmds = _recipe(out)
 
     line_copy = _clone(repo, tmp_path / "lines")
+    cmds = _plan_in(tmp_path, line_copy, 2)
     assert _run_lines(line_copy, cmds) == [0] * len(cmds)
     _assert_clean_end(line_copy)
     assert (line_copy / "a.py").read_text() == BASE_A
 
     sh_copy = _clone(repo, tmp_path / "sh")
+    cmds = _plan_in(tmp_path, sh_copy, 2)
     r = _run_script(sh_copy, cmds, tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     _assert_clean_end(sh_copy)
@@ -217,7 +234,7 @@ def test_b3_older_ship_each_line_exit0_and_sh_e_end_state(tmp_path):
     assert (sh_copy / "b.py").read_bytes() == _blob(sh_copy, head, "b.py")
     assert _g(sh_copy, "log", "-1", "--format=%s").strip() == "revert: back out foundry iter 2"
     assert _g(sh_copy, "rev-parse", "HEAD^").strip() == head
-    assert len(cmds) == 2 and cmds[-1] == COMMIT_LINE.format(n=2)
+    assert len(cmds) == 2 and cmds[-1] == _pinned(COMMIT_LINE.format(n=2), sh_copy)
     # the planner's own repo was never touched
     assert _g(repo, "rev-parse", "HEAD").strip() == head
     assert _g(repo, "status", "--porcelain") == ""
@@ -231,8 +248,8 @@ def test_b4_newest_ship_sh_e(tmp_path):
     code, out, err = _undo(cfgp, 3)
     assert code == 0, out + err
     assert "verdict: CLEAN" in out
-    cmds = _recipe(out)
     sh_copy = _clone(repo, tmp_path / "sh")
+    cmds = _plan_in(tmp_path, sh_copy, 3)
     r = _run_script(sh_copy, cmds, tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     _assert_clean_end(sh_copy)
@@ -255,8 +272,8 @@ def test_b5_multi_commit_iteration(tmp_path):
     code, out, err = _undo(cfgp, 5)
     assert code == 0, out + err
     assert "verdict: CLEAN" in out
-    cmds = _recipe(out)
     sh_copy = _clone(repo, tmp_path / "sh")
+    cmds = _plan_in(tmp_path, sh_copy, 5)
     r = _run_script(sh_copy, cmds, tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     _assert_clean_end(sh_copy)
@@ -265,9 +282,9 @@ def test_b5_multi_commit_iteration(tmp_path):
     assert (sh_copy / "DIRECTIONS.md").read_bytes() == _blob(sh_copy, head, "DIRECTIONS.md")
     assert _g(sh_copy, "rev-parse", "HEAD^").strip() == head
     assert len(cmds) == 3
-    assert cmds[0].startswith(APPLY_PREFIX.format(sha=k2))
-    assert cmds[1].startswith(APPLY_PREFIX.format(sha=k1))
-    assert cmds[2] == COMMIT_LINE.format(n=5)
+    assert cmds[0].startswith(_pinned(APPLY_PREFIX.format(sha=k2), sh_copy))
+    assert cmds[1].startswith(_pinned(APPLY_PREFIX.format(sha=k1), sh_copy))
+    assert cmds[2] == _pinned(COMMIT_LINE.format(n=5), sh_copy)
 
 
 # ---------------------------------------------------------------- behavior 6
@@ -295,10 +312,16 @@ def _full_snapshot(repo):
             _g(repo, "status", "--porcelain"))
 
 
-def test_b7_planner_writes_nothing_clean_and_conflict(tmp_path):
+def test_b7_planner_writes_nothing_clean_and_conflict(tmp_path, monkeypatch):
+    # iter 590: census a PRIVATE tempdir, not the global one other xdist
+    # workers' undo runs write to (the race that reverted iter 589).
+    private = tmp_path / "tmpdir"
+    private.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(private))
     repo = _older_ship_repo(tmp_path)
     cfgp = _setup(tmp_path, repo)
     temps = _undo_temps()
+    assert temps == set()
     before = _full_snapshot(repo)
     code, out, _ = _undo(cfgp, 2)
     assert code == 0 and "verdict: CLEAN" in out
@@ -312,7 +335,7 @@ def test_b7_planner_writes_nothing_clean_and_conflict(tmp_path):
     assert code == 1 and "verdict: CONFLICT" in out
     assert _full_snapshot(repo) == before
     assert not (tmp_path / "work").exists()
-    assert _undo_temps() <= temps
+    assert _undo_temps() == set()
 
 
 # ---------------------------------------------------------------- behavior 8

@@ -417,6 +417,7 @@ in the archive.
 - iter 586 -- docs: final.md + `ship_decision` name the gate's real reader (`contains`) and its RETRY round.
 - iter 587 -- feat: `undo --iter N` read-only back-out plan: CLEAN + commands, or CONFLICT + blocking files.
 - iter 588 -- fix: undo CLEAN recipe = one `git show | git apply -R --index` per commit; exits 0 under `sh -e`.
+- iter 590 -- fix: undo CLEAN recipe pins every `git` as `git -C <repo>` (re-lands 589); cwd-proof.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.

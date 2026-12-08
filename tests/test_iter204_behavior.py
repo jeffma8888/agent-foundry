@@ -1485,8 +1485,16 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # --exclude=<ledger>` line per commit (no `git revert`, no
                 # `git checkout`), so the six recipe-string pins (b6 x3, b8, b9,
                 # b10) take the new strings. `newest_ness_pin_sites` over that
-                # file is `()` at HEAD AND in the worktree.
+                # file is `()` at HEAD AND in the worktree. iter 589 ALSO edits
+                # it: the same six pins take the `git -C <repo>` strings.
                 "tests/test_iter587_behavior.py",
+                # iter 589: FORCED re-pin (OPERATOR 2026-12-08). The CLEAN
+                # recipe pins every `git` as `git -C <abs repo>`, so b3/b4/b5
+                # plan against the clone they execute in, and their
+                # COMMIT_LINE / APPLY_PREFIX asserts take the pinned form.
+                # `newest_ness_pin_sites` over that file is `()` at HEAD AND in
+                # the worktree.
+                "tests/test_iter588_behavior.py",
                 # iter 552: FORCED re-pin (OPERATOR 2026-11-21b). The CLI JSON
                 # doc gains `tree_key` + `budget_seconds` (b7 key set) and the
                 # tree-key read precedes the clone (b7 clone-dir pin finds the

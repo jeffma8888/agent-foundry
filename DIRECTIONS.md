@@ -1,6 +1,26 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-590
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- (OPERATOR pin 2026-12-08) re-land iter 589's cwd-proof `undo` recipe (`state/iter-589/final.retry-tree.patch`) plus the test_iter588 b7 private-tempdir scoping, with the ledger rows renumbered to iter 590
+    - Candidate A2 -- `changelog` (and `--json`) marks iter N `backed-out <sha>` when undo's own `revert: back out foundry iter N` commit is in the log
+    - Candidate A3 -- roles/final.md's single-commit-revertable contract stops promising `git revert <sha>` and names `foundry.py undo --iter N` for an older ship, locked by a test
+    - Candidate B1 -- (OPERATOR pin 2026-12-08) re-land iter 589's cwd-proof `undo` recipe, ledger rows renumbered to iter 590, test_iter588 b7's tempdir census scoped
+    - Candidate B2 -- undo's reverse-apply check feeds the diff on stdin: delete the temp patch file, its `finally`/unlink cleanup and the temp-file pins (the flake class that reverted 589)
+    - Candidate B3 -- the rescues/losses roll-ups share ONE `_rescue_rate`, `_kill_rate` and `_lost_exit_code`, assigned as `x = property(_fn)` on RescueRow, RescueSummary and LossSummary
+    winner: A1
+    ship: pending (not yet decided)
+  iter-589
+    lenses: hardening/DX, integration-and-adoption
+    - Candidate A1 -- (OPERATOR pin 2026-12-08) undo's printed CLEAN recipe is cwd-proof: every line pinned with `git -C <repo>`
+    - Candidate A2 -- undo stops lying "touched only ledger files" when the user's git config sets `diff.noprefix` / `diff.srcPrefix`
+    - Candidate A3 -- undo's CLEAN recipe refuses to sweep pre-staged unrelated files into the back-out commit
+    - Candidate B1 -- (OPERATOR pin 2026-12-08) undo's printed CLEAN recipe is cwd-proof: every printed `git` is `git -C <quoted resolved cfg.repo>`
+    - Candidate B2 -- the final card's single-commit-revertable contract stops sending readers to `git revert <sha>` and names `foundry.py undo --iter N`, locked by a test
+    - Candidate B3 -- `changelog` (and `--json`) reads undo's own `revert: back out foundry iter N` commit and marks iter N `backed-out <sha>` instead of listing it as a live ship
+    winner: A1
+    ship: REVERTED
   iter-588
     lenses: new-capability, hardening/DX
     - Candidate A1 -- (OPERATOR pin 2026-12-07) `undo --iter N` prints a CLEAN recipe whose every line exits 0: one `git show <sha> | git apply -R --index --exclude=<ledger>...` line per commit, then the commit
@@ -10,7 +30,7 @@ foundry directions -- _platform
     - Candidate B2 -- undo stops reading a dirty worktree as CLEAN or CONFLICT: a `git status --porcelain --untracked-files=no` probe gives verdict `DIRTY` (exit 2, dirty paths listed, no commands), and every CLEAN recipe starts with the fail-closed guard `git diff --quiet HEAD --`
     - Candidate B3 -- undo recognises its own finished back-out: when `git log` already holds `revert: back out foundry iter N` (newer than N's commits), the verdict is `UNDONE` (exit 2) naming that sha, not a 10-file CONFLICT
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 3745315
   iter-587
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- pm_scout.md's heading contract matches what `parse_scout_candidates` records: "## Candidates I dropped ..." sections stop entering the decision log as considered candidates
@@ -3180,4 +3200,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-319 scouted iterations
+321 scouted iterations

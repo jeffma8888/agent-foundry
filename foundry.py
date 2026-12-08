@@ -4907,7 +4907,8 @@ def record_check_cli(cfg: ProductConfig, iter_n: int | None = None,
 # `recoverable_landed` uses, pointed at the shipped commits. The CLEAN recipe
 # (iter 588) is one `git show <sha> | git apply -R --index --exclude=<ledger>`
 # line per commit, never `git revert`, so no ledger conflict can arise and the
-# printed lines run as one `sh -e` script. Dormant: only
+# printed lines run as one `sh -e` script; every `git` is pinned as
+# `git -C <abs repo>` (iter 589) so the script is cwd-proof. Dormant: only
 # `main()` calls it; it writes, commits and pushes nothing (the one temp patch
 # file lives in the system temp dir and is removed in a `finally`).
 # --------------------------------------------------------------------------- #
@@ -4999,7 +5000,8 @@ def undo_tagged_commits(log_text: object, iter_n: int) -> tuple[tuple[str, str],
 
 
 def undo_commands(commits: Sequence[tuple[str, str]], ledger_files: Sequence[str],
-                  iter_n: int) -> tuple[str, ...]:
+                  iter_n: int, *, repo: "str | os.PathLike[str] | None" = None
+                  ) -> tuple[str, ...]:
     """The CLEAN recipe (PURE): reverse-apply each commit's diff to the index
     and worktree, newest first, with the ledger files EXCLUDED, then ONE commit
     whose message carries no `(foundry iter N)` tag -- so the back-out is never
@@ -5011,11 +5013,18 @@ def undo_commands(commits: Sequence[tuple[str, str]], ledger_files: Sequence[str
     Excluding them means they are never touched -- no conflict, no
     `git checkout` cleanup line, no REVERT_HEAD -- and every printed line exits
     0 in order. A bad sha fails closed: `git show` prints nothing and
-    `git apply` exits non-zero on the empty input."""
+    `git apply` exits non-zero on the empty input.
+
+    WHY `repo` pins every `git` as `git -C <repo>` (iter 589): `git apply`
+    silently skips patch paths outside the cwd, so the unpinned script run from
+    a subdirectory exits 0 and commits a PARTIAL back-out; `-C` makes every line
+    cwd-proof. `os.path.abspath`, not `resolve()`, so the printed path matches
+    the config instead of a symlink target. `None` keeps the iter-588 bytes."""
+    git = "git" if repo is None else f"git -C {shlex.quote(os.path.abspath(os.fspath(repo)))}"
     excludes = "".join(f" --exclude={shlex.quote(p)}" for p in sorted(ledger_files))
-    lines = [f"git show --format= --binary --no-color {sha} | git apply -R --index{excludes}"
+    lines = [f"{git} show --format= --binary --no-color {sha} | {git} apply -R --index{excludes}"
              for sha, _ in commits]
-    lines.append(f'git commit -m "revert: back out foundry iter {iter_n}"')
+    lines.append(f'{git} commit -m "revert: back out foundry iter {iter_n}"')
     return tuple(lines)
 
 
@@ -5097,7 +5106,7 @@ def gather_undo_plan(cfg: ProductConfig, iter_n: int) -> UndoPlan:
             return UndoPlan(**common, conflicts=conflicts, verdict="CONFLICT",
                             detail=f"{len(conflicts)} file(s) block the reverse apply")
         return UndoPlan(**common, verdict="CLEAN",
-                        commands=undo_commands(commits, ledger, iter_n),
+                        commands=undo_commands(commits, ledger, iter_n, repo=repo),
                         detail=f"the reverse of {len(commits)} commit(s) applies "
                                "cleanly; ledger files stay at HEAD")
     except Exception as exc:  # noqa: BLE001 -- the verb's contract is never-raise
