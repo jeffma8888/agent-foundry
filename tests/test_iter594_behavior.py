@@ -28,7 +28,8 @@ import foundry  # noqa: E402
 SHA_A = "a" * 40
 SHA_B = "b" * 40
 SHA_C = "c" * 40
-STATUS_ARGV = ["git", "status", "--porcelain", "--untracked-files=no"]
+STATUS_ARGV = ["git", "--no-optional-locks", "status", "--porcelain",
+               "--untracked-files=no"]
 JSON_KEYS = {"product", "iter", "commits", "code_files", "ledger_files", "conflicts",
              "verdict", "commands", "detail"}
 
@@ -71,7 +72,7 @@ class FakeGit:
     def __call__(self, args, cwd=None, timeout=600):
         args = list(args)
         self.calls.append((args, cwd))
-        sub = args[1] if len(args) > 1 else ""
+        sub = next((a for a in args[1:] if not a.startswith("-")), "")
         if sub == "log":
             if not self.log_ok:
                 return foundry.CmdResult(False, "fatal: not a git repository")
@@ -90,7 +91,8 @@ class FakeGit:
         return foundry.CmdResult(False, "unexpected")
 
     def subs(self):
-        return [a[1] for a, _ in self.calls]
+        return [next((x for x in a[1:] if not x.startswith("-")), "")
+                for a, _ in self.calls]
 
 
 def _run(argv):
@@ -171,7 +173,7 @@ def test_eb3_one_status_call_exact_argv_cwd_and_order(tmp_path, monkeypatch):
     monkeypatch.setattr(foundry, "run_cmd", fake)
     plan = foundry.gather_undo_plan(cfg, 2)
     assert plan.verdict == "CLEAN", plan
-    status_calls = [(a, c) for a, c in fake.calls if a[1:2] == ["status"]]
+    status_calls = [(a, c) for a, c in fake.calls if "status" in a]
     assert len(status_calls) == 1, fake.calls
     argv, cwd = status_calls[0]
     assert argv == STATUS_ARGV

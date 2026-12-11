@@ -82,7 +82,7 @@ class FakeGit:
     def __call__(self, args, cwd=None, timeout=600):
         args = list(args)
         self.calls.append((args, cwd))
-        sub = args[1] if len(args) > 1 else ""
+        sub = next((a for a in args[1:] if not a.startswith("-")), "")
         if sub == "log":
             if not self.log_ok:
                 return foundry.CmdResult(False, "fatal: not a git repository")
@@ -104,7 +104,8 @@ class FakeGit:
         return foundry.CmdResult(False, "unexpected")
 
     def subs(self):
-        return [a[1] for a, _ in self.calls]
+        return [next((x for x in a[1:] if not x.startswith("-")), "")
+                for a, _ in self.calls]
 
 
 def _run(argv):

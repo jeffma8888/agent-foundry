@@ -5073,9 +5073,11 @@ def gather_undo_plan(cfg: ProductConfig, iter_n: int) -> UndoPlan:
     iteration is ledger-only) one reverse-apply check. A ledger-only iteration
     is NOTHING without any `git apply`, because git exits 0 on an all-excluded
     patch and that would falsely read CLEAN. Before any `git apply`, one
-    `git status --porcelain --untracked-files=no` probe turns a dirty tracked
-    tree into DIRTY (iter 594): the recipe's `git commit` commits the whole
-    index, so a staged unrelated edit would land inside the back-out. Any
+    `git --no-optional-locks status --porcelain --untracked-files=no` probe
+    turns a dirty tracked tree into DIRTY (iter 594): the recipe's `git commit`
+    commits the whole index, so a staged unrelated edit would land inside the
+    back-out. `--no-optional-locks` (iter 595) stops that probe refreshing
+    `.git/index` on a racy-clean tree, so the verb really writes nothing. Any
     undecidable read is NOT-FOUND (exit 2), never CLEAN."""
     name = getattr(cfg, "name", "")
 
@@ -5112,8 +5114,8 @@ def gather_undo_plan(cfg: ProductConfig, iter_n: int) -> UndoPlan:
                             ledger_files=ledger, verdict="NOTHING",
                             detail=f"iter {iter_n} touched only ledger files; "
                                    "there is no code to back out")
-        status = run_cmd(["git", "status", "--porcelain", "--untracked-files=no"],
-                         cwd=repo)
+        status = run_cmd(["git", "--no-optional-locks", "status", "--porcelain",
+                          "--untracked-files=no"], cwd=repo)
         if not status.ok:
             return not_found("git status failed", commits)
         dirty = undo_dirty_paths(status.out)
@@ -20480,6 +20482,8 @@ def outcomes_cli(cfg: ProductConfig, limit: int | None = None,
 
 _CHANGELOG_TAG_RE = re.compile(r"\(foundry iter (\d+)\)\s*$")
 _CHANGELOG_PREFIX_RE = re.compile(r"^([a-z]+):\s*")
+# The exact subject `undo_commands` prints for its back-out commit (iter 595).
+_CHANGELOG_BACKOUT_RE = re.compile(r"^revert: back out foundry iter (\d+)$")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -20488,6 +20492,7 @@ class ChangelogEntry:
     iter_num: int
     prefix: str
     subject: str
+    backed_out: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -20510,6 +20515,7 @@ class ChangelogSummary:
             return "\n".join([header, "  no entries yet"])
         rows = [
             f"  iter-{e.iter_num:02d}  [{e.prefix}]  {e.subject}"
+            + ("  (backed out)" if e.backed_out else "")
             for e in self.entries
         ]
         return "\n".join([header, *rows, f"{self.total} entries"])
@@ -20520,7 +20526,8 @@ class ChangelogSummary:
             "total": self.total,
             "exit_code": self.exit_code,
             "entries": [
-                {"iter": e.iter_num, "prefix": e.prefix, "subject": e.subject}
+                {"iter": e.iter_num, "prefix": e.prefix, "subject": e.subject,
+                 "backed_out": e.backed_out}
                 for e in self.entries
             ],
         }
@@ -20568,14 +20575,25 @@ def gather_changelog(cfg: ProductConfig,
     itself drops commits before local midnight of that date via ONE extra
     trailing `--since=` argv item; omitted, the argv is unchanged. A repo with
     no matching commits yields an empty summary
-    (never raising). Reads through the module-level `git` seam by BARE name
-    so a `monkeypatch.setattr(foundry, "git", ...)` bites."""
+    (never raising). Iteration N's entries are `backed_out` exactly when N's
+    NEWEST log line is undo's own `revert: back out foundry iter N` commit
+    (iter 595), so the release notes stop advertising a backed-out ship; a
+    tagged re-land newer than that back-out clears the mark, and the back-out
+    line is never an entry itself. Reads through the module-level `git` seam
+    by BARE name so a `monkeypatch.setattr(foundry, "git", ...)` bites."""
     window = () if since is None else (f"--since={since} 00:00:00",)
     raw = git(cfg, "log", "--oneline", "--no-decorate", f"--format=%s", *window)
     entries: list[ChangelogEntry] = []
+    # iter -> True when its NEWEST log line (newest first) is undo's back-out
+    # subject, False when it is a tagged ship: a re-land after a back-out wins.
+    newest_is_backout: dict[int, bool] = {}
     for line in raw.splitlines():
         line = line.strip()
         if not line:
+            continue
+        backout = _CHANGELOG_BACKOUT_RE.match(line)
+        if backout is not None:
+            newest_is_backout.setdefault(int(backout.group(1)), True)
             continue
         tag_match = _CHANGELOG_TAG_RE.search(line)
         if tag_match is None:
@@ -20587,8 +20605,9 @@ def gather_changelog(cfg: ProductConfig,
             continue
         prefix = prefix_match.group(1)
         subject = before_tag[prefix_match.end():].strip()
+        backed_out = newest_is_backout.setdefault(iter_num, False)
         entries.append(ChangelogEntry(iter_num=iter_num, prefix=prefix,
-                                      subject=subject))
+                                      subject=subject, backed_out=backed_out))
     if isinstance(limit, int) and limit > 0:
         entries = entries[:limit]
     return summarize_changelog(product=cfg.name, entries=entries)

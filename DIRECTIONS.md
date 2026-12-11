@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-595
+    lenses: hardening/DX, integration-and-adoption
+    - Candidate A1 -- (OPERATOR pin 2026-12-10) undo's DIRTY probe runs `git --no-optional-locks status --porcelain --untracked-files=no`, so the read-only verb leaves `.git/index` byte-identical
+    - Candidate A2 -- undo's CLEAN recipe starts with a fail-closed guard `git -C <repo> diff --quiet HEAD --`, so a file staged AFTER planning cannot be swept into "revert: back out foundry iter N"
+    - Candidate A3 -- undo's DIRTY list (text and `--json`) names real paths, not C-quoted ones: read the probe with `-z`
+    - Candidate B1 -- (OPERATOR pin 2026-12-10, ride-along) undo's DIRTY probe is `git --no-optional-locks status --porcelain --untracked-files=no`, so the read-only verb leaves `.git/index` byte-identical
+    - Candidate B2 -- `changelog` (text and `--json`) marks iter N `backed-out <sha>` when undo's own `revert: back out foundry iter N` commit is newer than N's tagged commit in the log
+    - Candidate B3 -- `directions` labels a backed-out winner `ship: PUSHED e25feac (backed out per git)`, so scouts stop reading a removed feature as done
+    winner: B2
+    ship: pending (not yet decided)
   iter-594
     lenses: new-capability, hardening/DX
     - Candidate A1 -- `undo --iter N` on CONFLICT names the later ships that block it (`blocked-by: iter 593 (tests/test_iter204_behavior.py)`) and the newest-first order that WOULD back it out cleanly
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `undo --iter N` recognises its own finished back-out: verdict `UNDONE <sha>` (exit 2) when the log already holds `revert: back out foundry iter N` newer than N's newest tagged commit, instead of a false 6-file CONFLICT
     - Candidate B3 -- the auth-hold log line stops saying "an expired session is not retried" when `run_stage` is about to re-run the stage: with resume budget left it names `resume k/M after the hold`, and only an exhausted (or 0) budget keeps "re-authenticate to resume"
     winner: B1
-    ship: pending (not yet decided)
+    ship: PUSHED e25feac
   iter-593
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- re-land iter 592's roles/final.md undo contract (aborted on 25/25 auth failures, never on a defect), with ledger rows and comments renumbered to iter 593
@@ -3239,4 +3249,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-325 scouted iterations
+326 scouted iterations

@@ -208,7 +208,7 @@ def test_b8_json_with_since_and_limit(cli, rec, capsys):
     assert set(doc) == {"product", "total", "exit_code", "entries"}
     assert doc["total"] == 2 and len(doc["entries"]) == 2
     for e in doc["entries"]:
-        assert set(e) == {"iter", "prefix", "subject"}
+        assert set(e) == {"iter", "prefix", "subject", "backed_out"}
     assert "since" not in json.dumps(doc)
     assert rec.calls[-1][-1] == "--since=2026-11-05 00:00:00"
 
