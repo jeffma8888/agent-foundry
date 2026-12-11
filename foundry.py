@@ -53,7 +53,6 @@ import textwrap
 import time
 import tokenize
 import tomllib
-import warnings
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import ClassVar, NamedTuple, TypeVar, get_args, get_origin, get_type_hints
@@ -23178,7 +23177,7 @@ class StageTimesSummary:
         cap = getattr(self, "cap", 0) or STAGE_HARD_CAP_SECONDS
         lines.append(
             f"  cap-saturation {self.cap_share_pct}% -- {self.cap_seconds}s of "
-            f"{self.total_seconds}s inside attempts at/over the {cap}s hard cap")
+            f"{self.total_seconds}s inside attempts at/over the {cap}s soft target")
         return "\n".join(lines)
 
     def to_dict(self) -> dict:
@@ -23555,7 +23554,7 @@ def stage_times_cli(log_path, *, budget: int | None = None,
 # measures at 0.02s, so the preflight pays no meaningful latency. It REPORTS; a
 # human or a PM shrinks the bite.
 # --------------------------------------------------------------------------- #
-STAGE_HARD_CAP_SECONDS = 600      # the agent CLI's OWN hard per-stage kill
+STAGE_HARD_CAP_SECONDS = 600      # SOFT per-stage sizing target (iter 596); the real kill is STAGE_TIMEOUT
 STAGE_NEAR_CAP_MARGIN = 60        # WARN this close to the wall (basis above)
 STAGE_BUDGET_PREFIX = "stage-budget:"   # stable grep anchor for the one line
 STAGE_BUDGET_WARN = "WARN"        # ONLY the near-wall branch carries it
@@ -23733,7 +23732,7 @@ def stage_budget_window_phrase(summary: object) -> str:
 def stage_budget_line(cfg: "ProductConfig",
                       log_path: "str | pathlib.Path | None" = None,
                       *, limit: int | None = None) -> str:
-    """ONE human line: how close is this product's worst stage to the 600s kill?
+    """ONE human line: how close is this product's worst stage to the 600s soft target?
 
     Shaped exactly like `live_lag_line`, `learnings_head_line` and
     `roadmap_index_line` because it answers the same class of question (a drift the
@@ -23753,9 +23752,10 @@ def stage_budget_line(cfg: "ProductConfig",
         degrades to this branch.
       * OK -- the worst median is further than `margin` from the cap.
       * WARN -- at least one group is inside the margin. Names the count, the
-        worst stage's median, headroom, timeouts and attempts, and the remedy,
-        which is to SHRINK the bite (or split the stage) -- never to raise the
-        cap, which is the agent CLI's and not ours to raise.
+        worst stage's median, headroom, timeouts and attempts, and the real
+        `run_stage` kill (`STAGE_TIMEOUT`, read at call time). Since iter 596 it
+        says "soft target", not "hard cap": no attempt has died at 600s since
+        09-27, so the line is a sizing signal, not a kill warning.
 
     `limit` (iter 184) windows the digest to the N most-recent ITERATIONS of
     THIS team, and the OK/WARN branches then NAME that window in words (via
@@ -23773,22 +23773,15 @@ def stage_budget_line(cfg: "ProductConfig",
         log = dispatcher_log_path(log_path)
         team = str(getattr(cfg, "name", "") or "")
         try:
-            # HISTORICAL: `parse_stage_attempts` no longer emits a strptime
-            # DeprecationWarning -- it dates year-less stamps through
-            # `parse_log_stamp` (field-wise, synthetic leap year) instead of
-            # calling `strptime` at all. This suppressor is KEPT deliberately as
-            # INERT defense-in-depth: it costs nothing when nothing warns, and a
-            # preflight diagnostic that must NEVER raise or go noisy should not
-            # depend on a parser it does not own staying warning-free.
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", DeprecationWarning)
-                summary = gather_stage_times(
-                    log, team=team, limit=limit,
-                    # Module global read HERE, at call time -- never captured as
-                    # a default argument -- so a monkeypatch re-populates the
-                    # next call. Credential deaths belong to `auth-loss:`, not
-                    # to a gauge whose only remedy is "shrink the bite".
-                    exclude_kinds=STAGE_BUDGET_EXCLUDED_KINDS)
+            # No warnings suppressor (removed iter 596): the parser emits none,
+            # and the `except Exception` below already keeps "never raises".
+            summary = gather_stage_times(
+                log, team=team, limit=limit,
+                # Module global read HERE, at call time -- never captured as
+                # a default argument -- so a monkeypatch re-populates the
+                # next call. Credential deaths belong to `auth-loss:`, not
+                # to this sizing gauge.
+                exclude_kinds=STAGE_BUDGET_EXCLUDED_KINDS)
         except Exception:
             summary = None       # unreadable / raising seam -> UNKNOWN, not WARN
         v = stage_budget_verdict(summary) if summary is not None else None
@@ -23798,18 +23791,19 @@ def stage_budget_line(cfg: "ProductConfig",
         if v is None or not v.has_data:
             return (f"{STAGE_BUDGET_PREFIX} UNKNOWN -- no parsable stage attempts "
                     f"for team {team!r} in {log.name}; cannot price any stage "
-                    f"against the {STAGE_HARD_CAP_SECONDS}s hard per-stage cap")
+                    f"against the {STAGE_HARD_CAP_SECONDS}s soft target (the run_stage "
+                    f"kill is {STAGE_TIMEOUT}s)")
         if v.near_wall:
             return (f"{STAGE_BUDGET_PREFIX} {STAGE_BUDGET_WARN} -- "
                     f"{v.near_wall_count}/{v.group_count} stage(s) within "
-                    f"{v.margin}s of the {v.hard_cap}s hard cap{window}; worst is "
+                    f"{v.margin}s of the {v.hard_cap}s soft target{window}; worst is "
                     f"{v.worst_stage} at a {v.worst_median:.1f}s median "
                     f"({v.headroom:.1f}s headroom, {v.worst_timeouts} no-output "
-                    f"attempt(s) in {v.worst_count}) -- shrink the bite or split "
-                    f"the stage; a median AT the cap only ever passed by luck")
+                    f"attempt(s) in {v.worst_count}) -- a sizing signal, not a kill: "
+                    f"the run_stage kill is {STAGE_TIMEOUT}s")
         return (f"{STAGE_BUDGET_PREFIX} OK -- worst stage {v.worst_stage} at a "
                 f"{v.worst_median:.1f}s median{window}, {v.headroom:.1f}s clear of the "
-                f"{v.hard_cap}s hard cap (0/{v.group_count} within {v.margin}s)")
+                f"{v.hard_cap}s soft target (0/{v.group_count} within {v.margin}s)")
     except Exception as exc:
         # Whitespace-collapsed so an exception message with a newline in it cannot
         # break the one-line contract this line's readers rely on.
@@ -24202,10 +24196,10 @@ def _render_inflight_pending(records: "Sequence[PendingStage]") -> str:
     cap = _inflight_cap(records)
     if not records:
         return (f"{INFLIGHT_PREFIX} no pending stage attempt in this log; nothing "
-                f"is in flight to price against the {cap}s hard per-stage cap")
+                f"is in flight to price against the {cap}s soft target")
     stale = sum(1 for rec in records if rec.stale)
     lines = [f"{INFLIGHT_PREFIX} {len(records)} pending stage attempt(s), "
-             f"{stale} past the {cap}s hard per-stage cap"]
+             f"{stale} past the {cap}s soft target"]
     for rec in records:
         mark = f" {INFLIGHT_STALE}" if rec.stale else ""
         lines.append(f"  [{rec.team}] iter {rec.iteration} {rec.stage} "

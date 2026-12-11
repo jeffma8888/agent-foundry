@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-596
+    lenses: integration-and-adoption, simplification-and-deletion
+    - Candidate A1 -- (OPERATOR pin 2026-12-11, ride-along) the `stage-budget`, `stage-times` cap-hit and `inflight` lines stop calling 600 s a "hard cap" and stop prescribing "shrink the bite or split the stage"
+    - Candidate A2 -- `directions` (and `company-changelog`'s text render) read undo's own `revert: back out foundry iter N` subject, so a backed-out winner reads `ship: PUSHED <sha> (backed out per git)`, not done
+    - Candidate A3 -- `live-lag` stops telling the operator to restart for ships that touched no module the brain imports
+    - Candidate B1 -- (OPERATOR pin 2026-12-11, ride-along) the stage-budget / cap-saturation / inflight lines stop calling 600 s a "hard cap", and the WARN's "shrink the bite or split the stage; a median AT the cap only ever passed by luck" remedy clause is DELETED
+    - Candidate B2 -- delete `stage_budget_line`'s self-declared INERT `warnings.catch_warnings()` suppressor and with it foundry.py's only `import warnings`
+    - Candidate B3 -- the rescues/losses roll-ups share ONE `_rescue_rate`, `_kill_rate` and `_lost_exit_code`, each assigned as `x = property(_fn)` on RescueRow, RescueSummary and LossSummary
+    winner: B2
+    ship: pending (not yet decided)
   iter-595
     lenses: hardening/DX, integration-and-adoption
     - Candidate A1 -- (OPERATOR pin 2026-12-10) undo's DIRTY probe runs `git --no-optional-locks status --porcelain --untracked-files=no`, so the read-only verb leaves `.git/index` byte-identical
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `changelog` (text and `--json`) marks iter N `backed-out <sha>` when undo's own `revert: back out foundry iter N` commit is newer than N's tagged commit in the log
     - Candidate B3 -- `directions` labels a backed-out winner `ship: PUSHED e25feac (backed out per git)`, so scouts stop reading a removed feature as done
     winner: B2
-    ship: pending (not yet decided)
+    ship: PUSHED 4f0f977
   iter-594
     lenses: new-capability, hardening/DX
     - Candidate A1 -- `undo --iter N` on CONFLICT names the later ships that block it (`blocked-by: iter 593 (tests/test_iter204_behavior.py)`) and the newest-first order that WOULD back it out cleanly
@@ -3249,4 +3259,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-326 scouted iterations
+327 scouted iterations

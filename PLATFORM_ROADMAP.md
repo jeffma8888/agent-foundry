@@ -422,6 +422,7 @@ in the archive.
 - iter 593 -- docs: final card names `undo --iter NN` for an older ship (re-lands aborted 592).
 - iter 594 -- fix: undo reads DIRTY (exit 2, no recipe) when a tracked file has uncommitted changes.
 - iter 595 -- feat: changelog marks undo-backed-out iterations; undo status probe takes --no-optional-locks.
+- iter 596 -- simplify: stage-budget drops its inert warnings suppressor; 600s reads as a soft target.
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.
