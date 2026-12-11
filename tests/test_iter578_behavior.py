@@ -32,7 +32,7 @@ PM_RECORD_LINE = ("   After writing the two records, and before finishing, run "
                   "`python3 <checkout>/foundry.py record-check --config PRODUCT_CONFIG "
                   "--iter N`:")
 PM_VERBS = ("directions", "doctor", "learnings", "lint-spec", "record-check", "resumable")
-FINAL_VERBS = ("leak-check", "ledger-key", "preship", "record-check", "staged-check")
+FINAL_VERBS = ("leak-check", "ledger-key", "preship", "record-check", "staged-check", "undo")
 PATTERN = "roadmap_ledger_gaps("
 
 need_grep = pytest.mark.skipif(shutil.which("grep") is None, reason="no grep binary")

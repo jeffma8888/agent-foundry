@@ -1488,6 +1488,11 @@ def test_b15_only_the_three_expected_test_files_differ_from_head():
                 # file is `()` at HEAD AND in the worktree. iter 589 ALSO edits
                 # it: the same six pins take the `git -C <repo>` strings.
                 "tests/test_iter587_behavior.py",
+                # iter 593 (re-lands aborted 592): forced re-pin. roles/final.md
+                # now names `undo` for backing out an OLDER ship, so FINAL_VERBS
+                # gains "undo"; no assertion is weakened and no newest-ness pin
+                # is touched.
+                "tests/test_iter578_behavior.py",
                 # iter 591: test-only speed-up. `_reference_walk` reads every
                 # roadmap blob with ONE `git cat-file --batch`; EB2's oracle and
                 # its assertions are unchanged.

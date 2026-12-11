@@ -1,6 +1,25 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-593
+    lenses: narrative-and-docs, new-capability
+    - Candidate A1 -- re-land iter 592's roles/final.md undo contract (aborted on 25/25 auth failures, never on a defect), with ledger rows and comments renumbered to iter 593
+    - Candidate A2 -- the auth-hold log line stops saying "an expired session is not retried" when `run_stage` is about to re-run the stage; it names the resume count instead
+    - Candidate A3 -- every parenthetical "(iter N)" credit in README/ARCHITECTURE/roles names a shipped `(foundry iter N)` tag; fix README #72 "(iter 589)" -> 590 and lock the class with a test
+    - Candidate B1 -- `resumable` gains a `spec` row kind: an iteration whose engineer never produced output, every attempt tailing `auth failed`, with an approved pm.md and a saved ABORTED_IMPLEMENTATION.patch is listed as an OPEN re-land, not left invisible
+    - Candidate B2 -- `undo --iter N` recognises its own finished back-out: verdict `UNDONE <sha>` (exit 2) when HEAD's history holds `revert: back out foundry iter N` newer than N's commits, instead of a false CONFLICT
+    - Candidate B3 -- `undo --iter N` on CONFLICT names the later ships that block it (`blocked-by: iter 591 (tests/test_iter204_behavior.py)`) and the newest-first order that WOULD back it out cleanly
+    winner: A1
+    ship: pending (not yet decided)
+  iter-592
+    lenses: performance-and-throughput, narrative-and-docs
+    - Candidate A1 -- an auth hold's FIRST re-run comes after a short opt-in `auth_first_hold_seconds` (e.g. 300), and only the 2nd+ holds wait the full `AUTH_HOLD_SECONDS` (1800)
+    - Candidate A2 -- the live-lag WARN line, which every stage prompt carries, prints its iteration list as ranges (`556-588, 590, 591`) instead of 35 comma-separated numbers; `--json` keeps the full list
+    - Candidate B1 -- roles/final.md's "single-commit-revertable" contract stops promising `git revert <sha>` and names `foundry.py undo --iter N`, locked by a test
+    - Candidate B2 -- every parenthetical "(iter N)" attribution in README/ARCHITECTURE names an iteration that actually SHIPPED; fix README #72's "(iter 589)"
+    - Candidate B3 -- the six WRITE-EARLY cards stop reciting a "~600s per-stage cap" that 671 produced attempts outlived; cite the named constants, locked by a test
+    winner: B1
+    ship: unknown
   iter-591
     lenses: simplification-and-deletion, performance-and-throughput
     - Candidate A1 -- undo's reverse-apply check feeds the diff to `git apply` on stdin: delete the one temp patch file, its `finally`/unlink cleanup, and the tempdir-census oracles that exist only to police that file
@@ -10,7 +29,7 @@ foundry directions -- _platform
     - Candidate B2 -- test_iter574's reference walk reads every roadmap blob with ONE `git cat-file --batch` instead of one `git show sha:PLATFORM_ROADMAP.md` per commit (its cost grows with every shipped iteration)
     - Candidate B3 -- re-pitch with new numbers: test_iter511 b6, the suite's #1 slowest test (12.05 s nested whole-suite `--collect-only`), reads the drop count from the OUTER session's own collection when that session collected the whole tree, and spawns the nested pytest only on scoped runs
     winner: B2
-    ship: pending (not yet decided)
+    ship: PUSHED a4d390f
   iter-590
     lenses: integration-and-adoption, simplification-and-deletion
     - Candidate A1 -- (OPERATOR pin 2026-12-08) re-land iter 589's cwd-proof `undo` recipe (`state/iter-589/final.retry-tree.patch`) plus the test_iter588 b7 private-tempdir scoping, with the ledger rows renumbered to iter 590
@@ -3210,4 +3229,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-322 scouted iterations
+324 scouted iterations

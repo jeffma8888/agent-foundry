@@ -419,6 +419,7 @@ in the archive.
 - iter 588 -- fix: undo CLEAN recipe = one `git show | git apply -R --index` per commit; exits 0 under `sh -e`.
 - iter 590 -- fix: undo CLEAN recipe pins every `git` as `git -C <repo>` (re-lands 589); cwd-proof.
 - iter 591 -- speed: test_iter574's reference walk reads all roadmap blobs in ONE `git cat-file --batch`.
+- iter 593 -- docs: final card names `undo --iter NN` for an older ship (re-lands aborted 592).
 
 ### Migration notes (per §6 self-mod guardrail)
 - iters 03, 14, 26, 52 — bodies ARCHIVED verbatim to `PLATFORM_ROADMAP_ARCHIVE.md` under `## Compacted from the index by iter 182`. Append NEW notes here.
