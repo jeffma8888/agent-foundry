@@ -90,6 +90,8 @@ class FakeGit:
         if sub == "show":
             sha = args[-1]
             return foundry.CmdResult(True, self.shows.get(sha, ""))
+        if sub == "status":
+            return foundry.CmdResult(True, "")
         if sub == "apply":
             files = [a for a in args[2:] if not a.startswith("-")]
             assert len(files) == 1, args
@@ -195,8 +197,8 @@ def test_b3_seam_bare_name_cwd_and_sequence(tmp_path, monkeypatch):
     assert plan.verdict == "CLEAN", plan
     assert fake.calls, "run_cmd seam not reached by bare name"
     assert all(str(cwd) == str(cfg.repo) for _, cwd in fake.calls)
-    assert fake.subs() == ["log", "show", "apply", "show", "apply"] or \
-        sorted(fake.subs()) == ["apply", "apply", "log", "show", "show"]
+    # iter 594: one `git status` dirty-tree probe runs after the shows, before any apply
+    assert fake.subs() == ["log", "show", "show", "status", "apply", "apply"]
     assert fake.subs()[0] == "log" and fake.subs().count("log") == 1
     log_args = fake.calls[0][0]
     assert "--format=%H %s" in log_args

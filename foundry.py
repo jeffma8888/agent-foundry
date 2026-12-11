@@ -4912,7 +4912,7 @@ def record_check_cli(cfg: ProductConfig, iter_n: int | None = None,
 # `main()` calls it; it writes, commits and pushes nothing (the one temp patch
 # file lives in the system temp dir and is removed in a `finally`).
 # --------------------------------------------------------------------------- #
-UNDO_EXIT_CODES = {"CLEAN": 0, "CONFLICT": 1, "NOT-FOUND": 2, "NOTHING": 2}
+UNDO_EXIT_CODES = {"CLEAN": 0, "CONFLICT": 1, "NOT-FOUND": 2, "NOTHING": 2, "DIRTY": 2}
 
 #: One `error: <path>: <message>` line of `git apply --check` output. The lazy
 #: path group stops at the FIRST `: `, so `error: patch failed: X:N` yields the
@@ -4958,6 +4958,23 @@ def undo_conflict_paths(git_apply_output: object) -> tuple[str, ...]:
         match = _UNDO_APPLY_ERROR_RE.match(line.rstrip("\r"))
         if match and not match.group("path").startswith("patch failed"):
             found.add(match.group("path"))
+    return tuple(sorted(found))
+
+
+def undo_dirty_paths(porcelain: object) -> tuple[str, ...]:
+    """Every tracked path `git status --porcelain --untracked-files=no` lists,
+    sorted and unique (a rename yields its NEW path). PURE and TOTAL: a
+    non-`str` input, a blank line or one shorter than `XY p` yields nothing."""
+    if not isinstance(porcelain, str):
+        return ()
+    found: set[str] = set()
+    for line in porcelain.splitlines():
+        line = line.rstrip("\r")
+        if len(line) < 4 or line[2] != " ":
+            continue
+        path = line[3:].split(" -> ")[-1].strip()
+        if path:
+            found.add(path)
     return tuple(sorted(found))
 
 
@@ -5055,8 +5072,11 @@ def gather_undo_plan(cfg: ProductConfig, iter_n: int) -> UndoPlan:
     one `git log`, then per tagged commit one `git show` and (unless the whole
     iteration is ledger-only) one reverse-apply check. A ledger-only iteration
     is NOTHING without any `git apply`, because git exits 0 on an all-excluded
-    patch and that would falsely read CLEAN. Any undecidable read is NOT-FOUND
-    (exit 2), never CLEAN."""
+    patch and that would falsely read CLEAN. Before any `git apply`, one
+    `git status --porcelain --untracked-files=no` probe turns a dirty tracked
+    tree into DIRTY (iter 594): the recipe's `git commit` commits the whole
+    index, so a staged unrelated edit would land inside the back-out. Any
+    undecidable read is NOT-FOUND (exit 2), never CLEAN."""
     name = getattr(cfg, "name", "")
 
     def not_found(reason: str, commits: tuple[tuple[str, str], ...] = ()) -> UndoPlan:
@@ -5092,6 +5112,17 @@ def gather_undo_plan(cfg: ProductConfig, iter_n: int) -> UndoPlan:
                             ledger_files=ledger, verdict="NOTHING",
                             detail=f"iter {iter_n} touched only ledger files; "
                                    "there is no code to back out")
+        status = run_cmd(["git", "status", "--porcelain", "--untracked-files=no"],
+                         cwd=repo)
+        if not status.ok:
+            return not_found("git status failed", commits)
+        dirty = undo_dirty_paths(status.out)
+        if dirty:
+            return UndoPlan(product=name, iter_n=iter_n, commits=commits,
+                            code_files=code, ledger_files=ledger, conflicts=dirty,
+                            verdict="DIRTY",
+                            detail=f"{len(dirty)} tracked file(s) have uncommitted "
+                                   "changes; commit or stash them first")
         failed_parsed: set[str] = set()
         failed_code: set[str] = set()
         for _sha, commit_code, text in diffs:
@@ -5121,10 +5152,10 @@ def _undo_report(plan: UndoPlan) -> list[str]:
     lines.append(f"code: {', '.join(plan.code_files) or '(none)'}")
     lines.append(f"ledger kept: {', '.join(plan.ledger_files) or '(none)'}")
     tail = (f" -- {plan.detail}"
-            if plan.verdict in ("NOT-FOUND", "NOTHING") and plan.detail else "")
+            if plan.verdict in ("NOT-FOUND", "NOTHING", "DIRTY") and plan.detail else "")
     lines.append(f"verdict: {plan.verdict}{tail}")
     body = plan.commands if plan.verdict == "CLEAN" else (
-        plan.conflicts if plan.verdict == "CONFLICT" else ())
+        plan.conflicts if plan.verdict in ("CONFLICT", "DIRTY") else ())
     lines.extend(f"  {item}" for item in body)
     return lines
 

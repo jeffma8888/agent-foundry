@@ -1,6 +1,16 @@
 # Foundry directions
 
 foundry directions -- _platform
+  iter-594
+    lenses: new-capability, hardening/DX
+    - Candidate A1 -- `undo --iter N` on CONFLICT names the later ships that block it (`blocked-by: iter 593 (tests/test_iter204_behavior.py)`) and the newest-first order that WOULD back it out cleanly
+    - Candidate A2 -- `resumable` gains a `spec` row kind: an auth-aborted approved spec (pm.md + ABORTED_IMPLEMENTATION.patch, no reviewer.md, every engineer.attempt*.log tail says `auth`) is listed, OPEN until a later push
+    - Candidate A3 -- `live-lag` splits its not-live list into `restart activates:` (ships touching foundry.py/dispatcher.py) and `already live:` (cards, tests, docs only, which are read fresh each stage)
+    - Candidate B1 -- `undo --iter N` stops calling a dirty tree CLEAN: a pre-staged or modified tracked file gives verdict `DIRTY` (exit 2, dirty paths listed, no commands), so the recipe can never sweep it into "revert: back out foundry iter N"
+    - Candidate B2 -- `undo --iter N` recognises its own finished back-out: verdict `UNDONE <sha>` (exit 2) when the log already holds `revert: back out foundry iter N` newer than N's newest tagged commit, instead of a false 6-file CONFLICT
+    - Candidate B3 -- the auth-hold log line stops saying "an expired session is not retried" when `run_stage` is about to re-run the stage: with resume budget left it names `resume k/M after the hold`, and only an exhausted (or 0) budget keeps "re-authenticate to resume"
+    winner: B1
+    ship: pending (not yet decided)
   iter-593
     lenses: narrative-and-docs, new-capability
     - Candidate A1 -- re-land iter 592's roles/final.md undo contract (aborted on 25/25 auth failures, never on a defect), with ledger rows and comments renumbered to iter 593
@@ -10,7 +20,7 @@ foundry directions -- _platform
     - Candidate B2 -- `undo --iter N` recognises its own finished back-out: verdict `UNDONE <sha>` (exit 2) when HEAD's history holds `revert: back out foundry iter N` newer than N's commits, instead of a false CONFLICT
     - Candidate B3 -- `undo --iter N` on CONFLICT names the later ships that block it (`blocked-by: iter 591 (tests/test_iter204_behavior.py)`) and the newest-first order that WOULD back it out cleanly
     winner: A1
-    ship: pending (not yet decided)
+    ship: PUSHED 6a70c7b
   iter-592
     lenses: performance-and-throughput, narrative-and-docs
     - Candidate A1 -- an auth hold's FIRST re-run comes after a short opt-in `auth_first_hold_seconds` (e.g. 300), and only the 2nd+ holds wait the full `AUTH_HOLD_SECONDS` (1800)
@@ -3229,4 +3239,4 @@ foundry directions -- _platform
     - Candidate 3: cap lesson length at WRITE time (root-cause, defense in depth)
     winner: B1
     ship: PUSHED 2f6dd82
-324 scouted iterations
+325 scouted iterations
